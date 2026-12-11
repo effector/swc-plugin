@@ -1,0 +1,11 @@
+[package]
+name = "unicode-width-table"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Keep in sync with the unicode-width version used by swc_common.
+[dependencies]
+unicode-width = "=0.2.2"
+
+[workspace]
