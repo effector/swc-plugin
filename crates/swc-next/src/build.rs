@@ -1,10 +1,13 @@
 //! Building and reading the nodes the plugin adds and looks for.
 
+use std::collections::HashSet;
+
 use effector_plugin_core::UNIQUE_PREFIX;
 use swc_next_ecma_ast::{
     Argument, ArrowFunctionBody, Ast, AstUtf8, AstWtf8, BindingIdentifier,
-    CallExpression, DUMMY_SP, Expr, FormalParameterKind, ImportOrExportKind,
-    ObjectPropertyKind, Program, PropertyKind, Stmt, StmtData, SubRange,
+    CallExpression, ChainExpression, DUMMY_SP, Expr, ExprData, FormalParameterKind,
+    ImportOrExportKind, NodeId, ObjectPropertyKind, Program, PropertyKind, Stmt,
+    StmtData, SubRange,
 };
 
 /// Strings the plugin adds to the AST, added once per file.
@@ -205,5 +208,43 @@ pub(crate) fn argument(
     match ast.argument_data(arg) {
         swc_next_ecma_ast::ArgumentData::Expr(expr) => Some(expr),
         swc_next_ecma_ast::ArgumentData::SpreadElement(_) => None,
+    }
+}
+
+/// Marks the calls of an optional chain that come after its first `?.`.
+/// `swc_core` parses these as `OptCall`s, not `CallExpr`s, so its visitors
+/// treat them differently.
+pub(crate) fn mark_optional_calls(
+    ast: &Ast<'_>,
+    chain: ChainExpression,
+    optional_calls: &mut HashSet<NodeId>,
+) {
+    let mut links = Vec::new();
+    let mut node = chain.expression(ast);
+
+    loop {
+        match ast.expr_data(node) {
+            ExprData::CallExpression(call) => {
+                links.push((Some(call), call.optional(ast)));
+                node = call.callee(ast);
+            }
+            ExprData::MemberExpression(member) => {
+                links.push((None, member.optional(ast)));
+                node = member.object(ast);
+            }
+            ExprData::TsNonNullExpression(non_null) => node = non_null.expression(ast),
+            _ => break,
+        }
+    }
+
+    // From the innermost link out: all after an optional one are optional.
+    let mut optional = false;
+
+    for (call, link_optional) in links.into_iter().rev() {
+        optional |= link_optional;
+
+        if optional && let Some(call) = call {
+            optional_calls.insert(call.node_id());
+        }
     }
 }

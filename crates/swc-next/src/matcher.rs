@@ -38,7 +38,7 @@ impl<'ast> Matcher<'_, 'ast> {
                     return None;
                 };
 
-                if member.computed(ast) || member.optional(ast) {
+                if member.computed(ast) {
                     return None;
                 }
 

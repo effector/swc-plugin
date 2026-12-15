@@ -1,4 +1,4 @@
-use std::mem;
+use std::{collections::HashSet, mem};
 
 use effector_plugin_core::{
     CallIdentity, Config, ConfigArg, Locator, SidRewrite, Slot, hiding_spread,
@@ -7,16 +7,18 @@ use swc_next_allocator::wtf8::Wtf8;
 use swc_next_ecma_ast::{
     Argument, ArgumentData, AssignmentExpression, AssignmentTargetData, Ast, AstUtf8,
     AstWtf8, BindingPatternData, CallExpression, ChainExpression, Class, ClassType,
-    DUMMY_SP, Expr, ExprData, GetSpan, ObjectProperty, ObjectPropertyKind, Program,
-    PropertyKeyData, PropertyKind, SimpleAssignmentTargetData, SwitchStatement,
-    VariableDeclarator, VisitMut, VisitMutWith,
+    DUMMY_SP, Expr, ExprData, GetSpan, ImportExpression, NodeId, ObjectProperty,
+    ObjectPropertyKind, Program, PropertyKeyData, PropertyKind,
+    SimpleAssignmentTargetData, SwitchStatement, VariableDeclarator, VisitMut,
+    VisitMutWith,
 };
 
 use crate::{
     analyzer::Imports,
     build::{
         Strings, argument, arrow, call, ident, import_from_effector,
-        insert_before_imports, number, object, prop, push_argument, string, unique_name,
+        insert_before_imports, mark_optional_calls, number, object, prop, push_argument,
+        string, unique_name,
     },
     matcher::Matcher,
     scope::{Scope, Scopes, scoped_visits},
@@ -42,6 +44,8 @@ pub(crate) struct UnitIdentifier<'a, 'ast> {
     matcher: Matcher<'a, 'ast>,
     strings: Strings,
 
+    /// Calls after the first `?.` of their chain.
+    optional_calls: HashSet<NodeId>,
     current: Option<Name<'ast>>,
 
     // Made when the first unit needs them, so that files without units do
@@ -64,6 +68,7 @@ impl<'a, 'ast> UnitIdentifier<'a, 'ast> {
             file,
             matcher: Matcher { imports, config, scopes: Scopes::new(imports.names()) },
             strings: Strings::default(),
+            optional_calls: HashSet::new(),
             current: None,
             locator: None,
             file_value: None,
@@ -438,19 +443,11 @@ impl<'ast> VisitMut<'ast> for UnitIdentifier<'_, 'ast> {
         None
     }
 
-    // `swc_core` parses a call in an optional chain, such as `a?.b()`, as
-    // an `OptCall`, which is never a unit and whose arguments keep the name.
-    // Only the outermost call of a chain is handled that way here.
     fn visit_mut_chain_expression(
         &mut self,
         node: ChainExpression,
     ) -> Option<ChainExpression> {
-        if let ExprData::CallExpression(call) =
-            self.ast.expr_data(node.expression(self.ast))
-        {
-            call.visit_mut_children_with(self);
-            return None;
-        }
+        mark_optional_calls(self.ast, node, &mut self.optional_calls);
 
         node.visit_mut_children_with(self)
     }
@@ -459,6 +456,12 @@ impl<'ast> VisitMut<'ast> for UnitIdentifier<'_, 'ast> {
         &mut self,
         node: CallExpression,
     ) -> Option<CallExpression> {
+        // An `OptCall` in `swc_core`: never a unit, and its callee and
+        // arguments keep the name.
+        if self.optional_calls.contains(&node.node_id()) {
+            return node.visit_mut_children_with(self);
+        }
+
         // The callee keeps the name: `const $a = createStore(0).on(...)`.
         if let Some(callee) = node.callee(self.ast).visit_mut_with(self) {
             node.set_callee(self.ast, callee);
@@ -472,5 +475,13 @@ impl<'ast> VisitMut<'ast> for UnitIdentifier<'_, 'ast> {
 
         self.transform_method(node);
         self.transform_factory(node)
+    }
+
+    // `import()` is a call in `swc_core`, whose arguments are not named.
+    fn visit_mut_import_expression(
+        &mut self,
+        node: ImportExpression,
+    ) -> Option<ImportExpression> {
+        self.stacked(None, |this| node.visit_mut_children_with(this))
     }
 }

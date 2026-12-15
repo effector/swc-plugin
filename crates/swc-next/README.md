@@ -26,7 +26,7 @@ cargo run --release --example bench --features bench -- \
 
 `tests/fixtures.rs` runs the fixtures in `../../tests/fixtures`, but the ones
 for HMR and force-scope, and compares the result with their `output.js` once
-swc-next has parsed and printed both. All 39 match. In 4 of them, SWC's
+swc-next has parsed and printed both. All 41 match. In 4 of them, SWC's
 hygiene renamed a binding in `output.js`, such as `attach` to `attach1`, and
 the test gives it its name back: see "No hygiene" below.
 
@@ -85,9 +85,9 @@ which `@swc/core` does before plugins run.
   position as an error, and so is a call whose config a spread argument
   hides, such as `createStore(0, ...rest)`. A swc-next plugin has no way to
   report them, so these calls are left unchanged.
-- **Optional chains.** `swc_core` parses a call in an optional chain, such as
-  `a?.b()`, as an `OptCall`, which the plugin never transforms. Here only the
-  outermost call of a chain is left alone.
+
+Calls after the first `?.` of an optional chain are left alone, as in
+`swc_core`, where they are `OptCall`s, not `CallExpr`s.
 
 Lines and columns come from the source text (`Locator` in `crates/core`),
 as SWC's source map is not there; they match `lookup_char_pos`.
