@@ -26,9 +26,9 @@ cargo run --release --example bench --features bench -- \
 
 `tests/fixtures.rs` runs the fixtures in `../../tests/fixtures`, but the ones
 for HMR and force-scope, and compares the result with their `output.js` once
-swc-next has parsed and printed both. 35 of 38 match. The other 3 have a
-local binding with the name of an effector import; see "No scope
-information" below.
+swc-next has parsed and printed both. All 39 match. In 4 of them, SWC's
+hygiene renamed a binding in `output.js`, such as `attach` to `attach1`, and
+the test gives it its name back: see "No hygiene" below.
 
 `examples/bench.rs` runs the plugin natively and as Wasm in swc-next's plugin
 runtime, checks that both give the same output but for SIDs, and prints the
@@ -58,9 +58,8 @@ In swc-next, the Wasm plugin takes 1.7–2× the native time and about 1/30 of
 the time the plugin adds in `@swc/core`. Compiling the 111 KB plugin takes
 350 ms once; swc-next can cache the compiled module.
 
-The prototype resolves no scopes (see below). Resolving them in the plugin
-would cost more time; in `@swc/core` the host resolves them before the plugin
-runs.
+These times are from before the plugin resolved scopes itself (see below),
+which `@swc/core` does before plugins run.
 
 ## Differences from the published plugin
 
@@ -69,14 +68,19 @@ runs.
   `effector()` takes a config for native use and tests.
 - **No file name.** SIDs hash the file name, and relative `factories` are
   resolved against the file's path. The Wasm entry uses `input.js` for both.
-- **No scope information.** `swc_core` hosts run the resolver before
+- **Scopes are resolved here.** `swc_core` hosts run SWC's resolver before
   plugins, so the plugin matches calls to the bindings of effector's imports.
-  swc-next gives plugins no scope information, so this crate matches names:
-  `function f(createStore) { createStore() }` is taken for effector's
-  `createStore`. This is why 3 fixtures differ.
-- **No hygiene.** `swc_core` makes `_effector$factory` a private identifier,
-  which SWC's hygiene renames if the file has the name. Here the name gets a
-  suffix if the source has it anywhere.
+  swc-next gives plugins no scope information, so `src/scope.rs` finds what
+  a name refers to, as the resolver does: parameters, `var`s, block-scoped
+  declarations, `catch` parameters and the names of function and class
+  expressions shadow imports. Only modules have imports, so sloppy-mode
+  rules do not apply.
+- **No hygiene.** SWC hosts run hygiene after plugins. The plugin's
+  `_effector$factory` is a private identifier there, and if the file has the
+  name, hygiene renames the file's binding to `_effector$factory1`. Here the
+  plugin's name gets the suffix instead, if the source has the name anywhere.
+  Hygiene also renames bindings that shadow others, such as a block's
+  `function attach() {}`, which changes nothing that runs.
 - **No diagnostics.** The published plugin reports a call without a
   position as an error, and so is a call whose config a spread argument
   hides, such as `createStore(0, ...rest)`. A swc-next plugin has no way to
@@ -95,7 +99,8 @@ For the plugin to be published for swc-next, plugins would need:
 1. A config, per plugin. `wasm_plugin!` takes `fn(&Allocator, &mut AstCtx)`.
 2. The file name as given to the host, and the working directory.
 3. Scope information, at least which binding an identifier refers to, as
-   swc-next's own transforms get from `semantic()`.
+   swc-next's own transforms get from `semantic()`. This crate resolves
+   scopes again, which costs time and has to follow SWC's resolver.
 4. A way to report diagnostics: there is a `Diagnostic` type, which only the
    parser fills.
 5. Private identifiers, or hygiene after plugins.

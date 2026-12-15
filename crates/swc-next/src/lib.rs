@@ -14,6 +14,8 @@ use crate::{analyzer::analyze, identifier::UnitIdentifier};
 mod analyzer;
 mod build;
 mod identifier;
+mod matcher;
+mod scope;
 
 /// What a `swc_core` host tells the plugin about the file.
 pub struct File<'a> {

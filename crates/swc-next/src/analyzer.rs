@@ -8,9 +8,8 @@ use swc_next_ecma_ast::{
 };
 
 /// The local names that effector's methods and factories are imported as.
-///
-/// swc-next gives a plugin no scope information, so these are names, not
-/// bindings: a local variable that shadows an import is taken for it.
+/// swc-next gives a plugin no scope information: `Scopes` tells whether a
+/// name refers to one of these.
 #[derive(Default)]
 pub(crate) struct Imports<'a> {
     pub methods:   HashMap<&'a str, EffectorMethod>,
@@ -21,9 +20,20 @@ pub(crate) struct Imports<'a> {
     pub namespace: Option<&'a str>,
 }
 
-impl Imports<'_> {
+impl<'a> Imports<'a> {
     pub fn is_effector(&self, name: &str) -> bool {
         self.default == Some(name) || self.namespace == Some(name)
+    }
+
+    /// Every local name of the imports.
+    pub fn names(&self) -> HashSet<&'a str> {
+        self.methods
+            .keys()
+            .chain(&self.factories)
+            .chain(&self.default)
+            .chain(&self.namespace)
+            .copied()
+            .collect()
     }
 }
 

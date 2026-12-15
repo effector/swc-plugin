@@ -1,15 +1,15 @@
 use std::mem;
 
 use effector_plugin_core::{
-    CallIdentity, Config, ConfigArg, EffectorMethod, Locator, SidRewrite, Slot,
-    hiding_spread, to_domain_method, to_method,
+    CallIdentity, Config, ConfigArg, Locator, SidRewrite, Slot, hiding_spread,
 };
 use swc_next_allocator::wtf8::Wtf8;
 use swc_next_ecma_ast::{
     Argument, ArgumentData, AssignmentExpression, AssignmentTargetData, Ast, AstUtf8,
-    AstWtf8, BindingPatternData, CallExpression, ChainExpression, DUMMY_SP, Expr,
-    ExprData, GetSpan, ObjectProperty, ObjectPropertyKind, Program, PropertyKeyData,
-    PropertyKind, SimpleAssignmentTargetData, VariableDeclarator, VisitMut, VisitMutWith,
+    AstWtf8, BindingPatternData, CallExpression, ChainExpression, Class, ClassType,
+    DUMMY_SP, Expr, ExprData, GetSpan, ObjectProperty, ObjectPropertyKind, Program,
+    PropertyKeyData, PropertyKind, SimpleAssignmentTargetData, SwitchStatement,
+    VariableDeclarator, VisitMut, VisitMutWith,
 };
 
 use crate::{
@@ -18,6 +18,8 @@ use crate::{
         Strings, argument, arrow, call, ident, import_from_effector,
         insert_before_imports, number, object, prop, push_argument, string, unique_name,
     },
+    matcher::Matcher,
+    scope::{Scope, Scopes, scoped_visits},
 };
 
 /// The local name `withFactory` is imported as, before it is made unique.
@@ -37,7 +39,7 @@ pub(crate) struct UnitIdentifier<'a, 'ast> {
     ast:     &'a mut Ast<'ast>,
     config:  &'a Config,
     file:    &'a str,
-    imports: &'a Imports<'ast>,
+    matcher: Matcher<'a, 'ast>,
     strings: Strings,
 
     current: Option<Name<'ast>>,
@@ -60,7 +62,7 @@ impl<'a, 'ast> UnitIdentifier<'a, 'ast> {
             ast,
             config,
             file,
-            imports,
+            matcher: Matcher { imports, config, scopes: Scopes::new(imports.names()) },
             strings: Strings::default(),
             current: None,
             locator: None,
@@ -146,47 +148,10 @@ impl<'a, 'ast> UnitIdentifier<'a, 'ast> {
         }
     }
 
-    fn match_method(&self, callee: Expr) -> Option<EffectorMethod> {
-        let ast = &*self.ast;
-
-        match ast.expr_data(callee) {
-            ExprData::IdentifierReference(id) => self
-                .imports
-                .methods
-                .get(ast.get_utf8(id.name(ast)))
-                .copied(),
-            ExprData::MemberExpression(member) => {
-                let ExprData::IdentifierReference(object) =
-                    ast.expr_data(member.object(ast))
-                else {
-                    return None;
-                };
-
-                if member.computed(ast) || member.optional(ast) {
-                    return None;
-                }
-
-                let PropertyKeyData::IdentifierName(property) =
-                    ast.property_key_data(member.property(ast))
-                else {
-                    return None;
-                };
-                let property = ast.get_utf8(property.name(ast));
-
-                if self.imports.is_effector(ast.get_utf8(object.name(ast))) {
-                    to_method(property)
-                } else if self.config.transform_domain_methods {
-                    to_domain_method(property)
-                } else {
-                    None
-                }
-            }
-            _ => None,
-        }
-    }
-
     fn transform_method(&mut self, node: CallExpression) {
-        let Some(method) = self.match_method(node.callee(self.ast)) else { return };
+        let Some(method) = self.matcher.try_match(self.ast, node.callee(self.ast)) else {
+            return;
+        };
 
         match method.sid_rewrite() {
             Some(SidRewrite::Config(arg)) => self.transform_config(node, arg),
@@ -282,7 +247,7 @@ impl<'a, 'ast> UnitIdentifier<'a, 'ast> {
         };
         let callee = callee.name(self.ast);
 
-        if !self.imports.factories.contains(self.ast.get_utf8(callee)) {
+        if !self.matcher.is_factory(self.ast, self.ast.get_utf8(callee)) {
             return None;
         }
 
@@ -377,8 +342,53 @@ impl<'a, 'ast> UnitIdentifier<'a, 'ast> {
 impl<'ast> VisitMut<'ast> for UnitIdentifier<'_, 'ast> {
     const VISIT_TS_TYPES: bool = false;
 
+    scoped_visits!(
+        visit_mut_function(Function) => Function,
+        visit_mut_arrow_function_expression(ArrowFunctionExpression) => Arrow,
+        visit_mut_function_body(FunctionBody) => Body,
+        visit_mut_block_statement(BlockStatement) => Block,
+        visit_mut_static_block(StaticBlock) => StaticBlock,
+        visit_mut_ts_module_block(TsModuleBlock) => TsModuleBlock,
+        visit_mut_catch_clause(CatchClause) => Catch,
+        visit_mut_for_statement(ForStatement) => For,
+        visit_mut_for_in_statement(ForInStatement) => ForIn,
+        visit_mut_for_of_statement(ForOfStatement) => ForOf,
+    );
+
     fn ast(&mut self) -> &mut Ast<'ast> {
         self.ast
+    }
+
+    // The discriminant is outside the cases' scope.
+    fn visit_mut_switch_statement(
+        &mut self,
+        node: SwitchStatement,
+    ) -> Option<SwitchStatement> {
+        if let Some(discriminant) = node.discriminant(self.ast).visit_mut_with(self) {
+            node.set_discriminant(self.ast, discriminant);
+        }
+
+        self.matcher.scopes.push(Scope::Switch(node));
+        if let Some(cases) = node.cases(self.ast).visit_mut_with(self) {
+            node.set_cases(self.ast, cases);
+        }
+        self.matcher.scopes.pop();
+
+        None
+    }
+
+    fn visit_mut_class(&mut self, node: Class) -> Option<Class> {
+        let named_expression = node.class_type(self.ast) == ClassType::ClassExpression
+            && node.id(self.ast).is_some();
+
+        if !named_expression {
+            return node.visit_mut_children_with(self);
+        }
+
+        self.matcher.scopes.push(Scope::Class(node));
+        let result = node.visit_mut_children_with(self);
+        self.matcher.scopes.pop();
+        result
     }
 
     fn visit_mut_assignment_expression(

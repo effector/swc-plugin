@@ -20,10 +20,14 @@ use swc_next_ecma_parser::{NoTokenParserConfig, Options, Parser};
 
 const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures");
 
-/// Fixtures where a local binding shadows an import from effector. swc-next
-/// gives plugins no scope information, so this crate takes the binding for
-/// the import, and `swc_core`'s hygiene renames the binding in `output.js`.
-const SHADOWED: [&str; 3] = ["operators/attach", "operators/split", "store/reference"];
+/// Bindings that SWC's hygiene renamed in `output.js`, as `(renamed,
+/// original)`. It runs after plugins in SWC hosts; swc-next has none.
+const RENAMED: [(&str, &[(&str, &str)]); 4] = [
+    ("imports/shadowed", &[("createStore1", "createStore")]),
+    ("operators/attach", &[("attach1", "attach")]),
+    ("operators/split", &[("split1", "split")]),
+    ("store/reference", &[("createStore1", "createStore")]),
+];
 
 #[derive(Deserialize)]
 struct TestConfig {
@@ -104,6 +108,27 @@ fn transform(input: &str, config: &Config, path: &str) -> String {
     print(&mut ctx)
 }
 
+/// Gives renamed identifiers in `code` their names back.
+fn unrename(code: &str, renamed: &[(&str, &str)]) -> String {
+    let is_identifier = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '$';
+    let mut result = String::with_capacity(code.len());
+    let mut rest = code;
+
+    while let Some(start) = rest.find(is_identifier) {
+        result.push_str(&rest[..start]);
+        rest = &rest[start..];
+
+        let end = rest.find(|c| !is_identifier(c)).unwrap_or(rest.len());
+        let word = &rest[..end];
+        let original = renamed.iter().find(|(renamed, _)| *renamed == word);
+        result.push_str(original.map_or(word, |(_, original)| original));
+        rest = &rest[end..];
+    }
+
+    result.push_str(rest);
+    result
+}
+
 fn find_input(dir: &Path) -> PathBuf {
     dir.ancestors()
         .map(|dir| dir.join("input.js"))
@@ -151,10 +176,15 @@ fn fixtures() {
         let expected = fs::read_to_string(dir.join("output.js")).unwrap();
         let path = test.__file.as_deref().unwrap_or("input.js");
 
+        let expected = match RENAMED.iter().find(|(fixture, _)| *fixture == name) {
+            Some((_, renamed)) => unrename(&expected, renamed),
+            None => expected,
+        };
+
         let actual = normalize(&transform(&input, &config, path));
         let expected = normalize(&expected);
 
-        if (actual == expected) != SHADOWED.contains(&name.as_str()) {
+        if actual == expected {
             passed += 1;
         } else {
             failed.push((name, expected, actual));
@@ -163,11 +193,6 @@ fn fixtures() {
 
     for (name, expected, actual) in &failed {
         eprintln!("--- {name}");
-
-        if expected == actual {
-            eprintln!("matches, but is in `SHADOWED`");
-            continue;
-        }
 
         for (line, (expected, actual)) in expected.lines().zip(actual.lines()).enumerate()
         {
@@ -189,6 +214,6 @@ fn fixtures() {
         }
     }
 
-    eprintln!("{passed} as expected, {} not", failed.len());
+    eprintln!("{passed} match, {} do not", failed.len());
     assert!(failed.is_empty());
 }
