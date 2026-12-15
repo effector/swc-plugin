@@ -12,6 +12,7 @@ use swc_next_ecma_ast::{Ast, AstCtx, VisitMutWith};
 use crate::{analyzer::analyze, identifier::UnitIdentifier};
 
 mod analyzer;
+mod build;
 mod identifier;
 
 /// What a `swc_core` host tells the plugin about the file.

@@ -2,19 +2,23 @@ use std::mem;
 
 use effector_plugin_core::{
     CallIdentity, Config, ConfigArg, EffectorMethod, Locator, SidRewrite, Slot,
-    UNIQUE_PREFIX, hiding_spread, to_domain_method, to_method,
+    hiding_spread, to_domain_method, to_method,
 };
 use swc_next_allocator::wtf8::Wtf8;
 use swc_next_ecma_ast::{
-    Argument, ArgumentData, ArrowFunctionBody, AssignmentExpression,
-    AssignmentTargetData, Ast, AstUtf8, AstWtf8, BindingPatternData, CallExpression,
-    ChainExpression, DUMMY_SP, Expr, ExprData, FormalParameterKind, GetSpan,
-    ImportOrExportKind, ObjectProperty, ObjectPropertyKind, Program, PropertyKeyData,
-    PropertyKind, SimpleAssignmentTargetData, StmtData, SubRange, VariableDeclarator,
-    VisitMut, VisitMutWith,
+    Argument, ArgumentData, AssignmentExpression, AssignmentTargetData, Ast, AstUtf8,
+    AstWtf8, BindingPatternData, CallExpression, ChainExpression, DUMMY_SP, Expr,
+    ExprData, GetSpan, ObjectProperty, ObjectPropertyKind, Program, PropertyKeyData,
+    PropertyKind, SimpleAssignmentTargetData, VariableDeclarator, VisitMut, VisitMutWith,
 };
 
-use crate::analyzer::Imports;
+use crate::{
+    analyzer::Imports,
+    build::{
+        Strings, argument, arrow, call, ident, import_from_effector,
+        insert_before_imports, number, object, prop, push_argument, string, unique_name,
+    },
+};
 
 /// The local name `withFactory` is imported as, before it is made unique.
 const WITH_FACTORY: &str = "factory";
@@ -27,21 +31,6 @@ struct Name<'a> {
     value: AstWtf8,
 }
 
-/// The keys of unit configs, added to the AST once.
-#[derive(Clone, Copy)]
-struct Keys {
-    sid:    AstUtf8,
-    name:   AstUtf8,
-    loc:    AstUtf8,
-    file:   AstUtf8,
-    line:   AstUtf8,
-    column: AstUtf8,
-    and:    AstUtf8,
-    or:     AstUtf8,
-    method: AstUtf8,
-    r#fn:   AstUtf8,
-}
-
 /// Gives effector's units and factories configs with SIDs, as
 /// `unit_identifier` does for `swc_core`.
 pub(crate) struct UnitIdentifier<'a, 'ast> {
@@ -49,13 +38,13 @@ pub(crate) struct UnitIdentifier<'a, 'ast> {
     config:  &'a Config,
     file:    &'a str,
     imports: &'a Imports<'ast>,
+    strings: Strings,
 
     current: Option<Name<'ast>>,
 
     // Made when the first unit needs them, so that files without units do
     // not pay for them.
     locator: Option<Locator<'ast>>,
-    keys: Option<Keys>,
     file_value: Option<AstWtf8>,
     with_factory: Option<AstUtf8>,
 }
@@ -72,75 +61,24 @@ impl<'a, 'ast> UnitIdentifier<'a, 'ast> {
             config,
             file,
             imports,
+            strings: Strings::default(),
             current: None,
             locator: None,
-            keys: None,
             file_value: None,
             with_factory: None,
         }
     }
 
     /// Adds `import { withFactory as _effector$factory } from "effector"`
-    /// if a factory call needs it, before the first import or export.
+    /// if a factory call needs it, which `swc_core` does in modules only.
     pub fn insert_factory_import(&mut self, program: Program) {
-        let Some(local) = self.with_factory else { return };
-
-        // `swc_core` adds it to modules only.
-        if !self.ast.is_module() {
-            return;
+        if let Some(local) = self.with_factory
+            && self.ast.is_module()
+        {
+            let specifiers = [("withFactory", local)];
+            let import = import_from_effector(self.ast, &mut self.strings, &specifiers);
+            insert_before_imports(self.ast, program, &[import]);
         }
-
-        let ast = &mut *self.ast;
-        let imported = ast.add_utf8("withFactory");
-        let imported = ast.module_export_name_identifier_name(DUMMY_SP, imported);
-        let local = ast.binding_identifier(DUMMY_SP, local);
-        let specifier = ast.import_declaration_specifier_import_specifier(
-            DUMMY_SP,
-            imported,
-            local,
-            ImportOrExportKind::Value,
-        );
-        let specifiers = ast.add_sub_range([specifier]);
-        let source = ast.add_wtf8(Wtf8::from_str("effector"));
-        let source = ast.string_literal(DUMMY_SP, source, AstUtf8::EMPTY);
-        let import = ast.stmt_import_declaration(
-            DUMMY_SP,
-            specifiers,
-            source,
-            SubRange::empty(),
-            None,
-            ImportOrExportKind::Value,
-        );
-
-        let body: Vec<_> = program
-            .body(ast)
-            .iter()
-            .map(|id| ast.get_node_in_sub_range(id))
-            .collect();
-        let at = body
-            .iter()
-            .position(|&statement| {
-                matches!(
-                    ast.stmt_data(statement),
-                    StmtData::ImportDeclaration(_)
-                        | StmtData::ExportNamedDeclaration(_)
-                        | StmtData::ExportDefaultDeclaration(_)
-                        | StmtData::ExportAllDeclaration(_)
-                        | StmtData::TsExportAssignment(_)
-                        | StmtData::TsNamespaceExportDeclaration(_)
-                )
-            })
-            .unwrap_or(0);
-
-        let (before, after) = body.split_at(at);
-        let body = ast.add_sub_range(
-            before
-                .iter()
-                .copied()
-                .chain([import])
-                .chain(after.iter().copied()),
-        );
-        program.set_body(ast, body);
     }
 
     fn stacked<R>(
@@ -278,25 +216,15 @@ impl<'a, 'ast> UnitIdentifier<'a, 'ast> {
         let Some(slot) = arg.slot(args.len()) else { return };
         let Some(mut props) = self.unit_config(node, self.current) else { return };
 
-        if let Some(existing) = args.get_node(self.ast, arg.index)
-            && let ArgumentData::Expr(existing) = self.ast.argument_data(existing)
-        {
-            let and = self.keys().and;
-            props.push(self.prop(and, existing));
+        if let Some(existing) = argument(self.ast, node, arg.index) {
+            let and = self.strings.get(self.ast, "and");
+            props.push(prop(self.ast, and, existing));
         }
 
-        let config = Argument::Expr(self.object(props));
+        let config = Argument::Expr(object(self.ast, props));
 
         match slot {
-            Slot::Push => {
-                let args: Vec<_> = args
-                    .iter()
-                    .map(|id| self.ast.get_node_in_sub_range(id))
-                    .chain([config])
-                    .collect();
-                let args = self.ast.add_sub_range(args);
-                node.set_arguments(self.ast, args);
-            }
+            Slot::Push => push_argument(self.ast, node, config),
             Slot::Replace(index) => {
                 let at = args.get(index).expect("the slot is in the arguments");
                 args.replace_slot(self.ast, at, config);
@@ -307,12 +235,12 @@ impl<'a, 'ast> UnitIdentifier<'a, 'ast> {
     /// `attach(config)` -> `attach({ and: config, or: { sid } })`.
     fn transform_and_or_first(&mut self, node: CallExpression) {
         let Some(props) = self.unit_config(node, self.current) else { return };
-
-        let args = node.arguments(self.ast);
-        let Some(first) = args.get_node(self.ast, 0) else { return };
+        let Some(first) = node.arguments(self.ast).get_node(self.ast, 0) else {
+            return;
+        };
         let ArgumentData::Expr(first) = self.ast.argument_data(first) else { return };
 
-        let config = self.object(props);
+        let config = object(self.ast, props);
         let config = self.and_or(first, config);
         let args = self.ast.add_sub_range([config]);
         node.set_arguments(self.ast, args);
@@ -331,15 +259,21 @@ impl<'a, 'ast> UnitIdentifier<'a, 'ast> {
         let args = self.ast.add_sub_range(args);
         let and = self.ast.expr_array_expression(DUMMY_SP, args);
 
-        let config = self.object(props);
+        let config = object(self.ast, props);
         let config = self.and_or(and, config);
         let args = self.ast.add_sub_range([config]);
         node.set_arguments(self.ast, args);
     }
 
-    /// `createQuery(...)` ->
-    /// `_effector$factory({ sid, method: "createQuery", fn: () =>
-    /// createQuery(...) })`.
+    fn and_or(&mut self, and: Expr, or: Expr) -> Argument {
+        let [and_key, or_key] = ["and", "or"].map(|key| self.strings.get(self.ast, key));
+        let props = [prop(self.ast, and_key, and), prop(self.ast, or_key, or)];
+
+        Argument::Expr(object(self.ast, props))
+    }
+
+    /// `createQuery(...)` -> `_effector$factory({ sid, method:
+    /// "createQuery", fn: () => createQuery(...) })`.
     fn transform_factory(&mut self, node: CallExpression) -> Option<CallExpression> {
         let ExprData::IdentifierReference(callee) =
             self.ast.expr_data(node.callee(self.ast))
@@ -352,64 +286,28 @@ impl<'a, 'ast> UnitIdentifier<'a, 'ast> {
             return None;
         }
 
-        let with_factory = self.with_factory();
+        let with_factory = match self.with_factory {
+            Some(name) => name,
+            None => *self
+                .with_factory
+                .insert(unique_name(self.ast, WITH_FACTORY)),
+        };
         let mut props = self.unit_config(node, self.current)?;
-        let keys = self.keys();
 
         if self.config.add_names {
-            let method = self.string(callee.into());
-            props.push(self.prop(keys.method, method));
+            let key = self.strings.get(self.ast, "method");
+            let method = string(self.ast, callee.into());
+            props.push(prop(self.ast, key, method));
         }
 
-        let ast = &mut *self.ast;
-        let params = ast.formal_parameters(
-            DUMMY_SP,
-            SubRange::empty(),
-            None,
-            FormalParameterKind::ArrowFormalParameters,
-        );
-        let wrapped = ast.expr_arrow_function_expression(
-            DUMMY_SP,
-            true,
-            false,
-            None,
-            params,
-            None,
-            ArrowFunctionBody::Expr(Expr::CallExpression(node)),
-        );
-        props.push(self.prop(keys.r#fn, wrapped));
+        let key = self.strings.get(self.ast, "fn");
+        let wrapped = arrow(self.ast, Expr::CallExpression(node));
+        props.push(prop(self.ast, key, wrapped));
 
-        let config = Argument::Expr(self.object(props));
-        let ast = &mut *self.ast;
-        let callee = ast.expr_identifier_reference(DUMMY_SP, with_factory);
-        let args = ast.add_sub_range([config]);
+        let config = Argument::Expr(object(self.ast, props));
+        let callee = ident(self.ast, with_factory);
 
-        Some(ast.call_expression(DUMMY_SP, callee, None, args, false, false))
-    }
-
-    /// `_effector$factory`, or with a suffix if the file has that name.
-    ///
-    /// `swc_core` makes it a private identifier, which SWC's hygiene renames
-    /// if it clashes. swc-next has no hygiene for plugins, so this picks a
-    /// name the source does not have.
-    fn with_factory(&mut self) -> AstUtf8 {
-        if let Some(name) = self.with_factory {
-            return name;
-        }
-
-        let source = self.ast.source();
-        let base = format!("{UNIQUE_PREFIX}{WITH_FACTORY}");
-        let mut name = base.clone();
-        let mut suffix = 0;
-
-        while source.contains(&name) {
-            suffix += 1;
-            name = format!("{base}{suffix}");
-        }
-
-        let name = self.ast.add_utf8(&name);
-        self.with_factory = Some(name);
-        name
+        Some(call(self.ast, callee, [config]))
     }
 
     /// The `sid`, `name` and `loc` properties of the call's unit config.
@@ -422,7 +320,7 @@ impl<'a, 'ast> UnitIdentifier<'a, 'ast> {
     ) -> Option<Vec<ObjectPropertyKind>> {
         let span = node.span(self.ast);
 
-        if span.start == 0 && span.end == 0 {
+        if span == DUMMY_SP {
             return None;
         }
 
@@ -439,16 +337,17 @@ impl<'a, 'ast> UnitIdentifier<'a, 'ast> {
             column: position.column,
         };
         let unit = identity.unit_config(self.config);
-        let keys = self.keys();
         let mut props = Vec::with_capacity(5);
 
+        let key = self.strings.get(self.ast, "sid");
         let sid = self.ast.add_wtf8(Wtf8::from_str(&unit.sid));
-        let sid = self.string(sid);
-        props.push(self.prop(keys.sid, sid));
+        let sid = string(self.ast, sid);
+        props.push(prop(self.ast, key, sid));
 
         if let (Some(_), Some(name)) = (unit.name, name) {
-            let name = self.string(name.value);
-            props.push(self.prop(keys.name, name));
+            let key = self.strings.get(self.ast, "name");
+            let name = string(self.ast, name.value);
+            props.push(prop(self.ast, key, name));
         }
 
         if let Some(loc) = unit.loc {
@@ -458,77 +357,20 @@ impl<'a, 'ast> UnitIdentifier<'a, 'ast> {
                     .file_value
                     .insert(self.ast.add_wtf8(Wtf8::from_str(self.file))),
             };
-            let file = self.string(file);
-            let line = self
-                .ast
-                .expr_numeric_literal(DUMMY_SP, loc.line as f64, None);
-            let column = self
-                .ast
-                .expr_numeric_literal(DUMMY_SP, loc.column as f64, None);
-            let loc = [
-                self.prop(keys.file, file),
-                self.prop(keys.line, line),
-                self.prop(keys.column, column),
+            let [file_key, line_key, column_key, loc_key] =
+                ["file", "line", "column", "loc"]
+                    .map(|key| self.strings.get(self.ast, key));
+            let values = [
+                (file_key, string(self.ast, file)),
+                (line_key, number(self.ast, loc.line)),
+                (column_key, number(self.ast, loc.column)),
             ];
-            let loc = self.object(loc);
-            props.push(self.prop(keys.loc, loc));
+            let loc = values.map(|(key, value)| prop(self.ast, key, value));
+            let loc = object(self.ast, loc);
+            props.push(prop(self.ast, loc_key, loc));
         }
 
         Some(props)
-    }
-
-    fn keys(&mut self) -> Keys {
-        if let Some(keys) = self.keys {
-            return keys;
-        }
-
-        let ast = &mut *self.ast;
-        let keys = Keys {
-            sid:    ast.add_utf8("sid"),
-            name:   ast.add_utf8("name"),
-            loc:    ast.add_utf8("loc"),
-            file:   ast.add_utf8("file"),
-            line:   ast.add_utf8("line"),
-            column: ast.add_utf8("column"),
-            and:    ast.add_utf8("and"),
-            or:     ast.add_utf8("or"),
-            method: ast.add_utf8("method"),
-            r#fn:   ast.add_utf8("fn"),
-        };
-
-        *self.keys.insert(keys)
-    }
-
-    fn prop(&mut self, key: AstUtf8, value: Expr) -> ObjectPropertyKind {
-        let key = self.ast.property_key_identifier_name(DUMMY_SP, key);
-
-        self.ast.object_property_kind_object_property(
-            DUMMY_SP,
-            key,
-            value,
-            PropertyKind::Init,
-            false,
-            false,
-            false,
-        )
-    }
-
-    fn string(&mut self, value: AstWtf8) -> Expr {
-        self.ast
-            .expr_string_literal(DUMMY_SP, value, AstUtf8::EMPTY)
-    }
-
-    fn object(&mut self, props: impl IntoIterator<Item = ObjectPropertyKind>) -> Expr {
-        let props = self.ast.add_sub_range(props);
-
-        self.ast.expr_object_expression(DUMMY_SP, props)
-    }
-
-    fn and_or(&mut self, and: Expr, or: Expr) -> Argument {
-        let keys = self.keys();
-        let props = [self.prop(keys.and, and), self.prop(keys.or, or)];
-
-        Argument::Expr(self.object(props))
     }
 }
 
@@ -586,26 +428,6 @@ impl<'ast> VisitMut<'ast> for UnitIdentifier<'_, 'ast> {
         None
     }
 
-    fn visit_mut_call_expression(
-        &mut self,
-        node: CallExpression,
-    ) -> Option<CallExpression> {
-        // The callee keeps the name: `const $a = createStore(0).on(...)`.
-        let callee = node.callee(self.ast);
-        if let Some(callee) = callee.visit_mut_with(self) {
-            node.set_callee(self.ast, callee);
-        }
-
-        // Arguments do not.
-        let args = node.arguments(self.ast);
-        if let Some(args) = self.stacked(None, |this| args.visit_mut_with(this)) {
-            node.set_arguments(self.ast, args);
-        }
-
-        self.transform_method(node);
-        self.transform_factory(node)
-    }
-
     // `swc_core` parses a call in an optional chain, such as `a?.b()`, as
     // an `OptCall`, which is never a unit and whose arguments keep the name.
     // Only the outermost call of a chain is handled that way here.
@@ -621,5 +443,24 @@ impl<'ast> VisitMut<'ast> for UnitIdentifier<'_, 'ast> {
         }
 
         node.visit_mut_children_with(self)
+    }
+
+    fn visit_mut_call_expression(
+        &mut self,
+        node: CallExpression,
+    ) -> Option<CallExpression> {
+        // The callee keeps the name: `const $a = createStore(0).on(...)`.
+        if let Some(callee) = node.callee(self.ast).visit_mut_with(self) {
+            node.set_callee(self.ast, callee);
+        }
+
+        // Arguments do not.
+        let args = node.arguments(self.ast);
+        if let Some(args) = self.stacked(None, |this| args.visit_mut_with(this)) {
+            node.set_arguments(self.ast, args);
+        }
+
+        self.transform_method(node);
+        self.transform_factory(node)
     }
 }
