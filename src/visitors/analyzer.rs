@@ -44,7 +44,7 @@ impl Analyzer {
                 .any(|factory| *factory == import_path);
         }
 
-        // Lax rules for built-in factories (we look at prefix to handle patronum/*)
+        // Lax rules for built-in factories: match by prefix for patronum/*
         if INTERNAL
             .factories
             .iter()
