@@ -17,6 +17,7 @@ pub(crate) fn to_method(name: &str) -> Option<EffectorMethod> {
         "attach" => Some(EffectorMethod::Attach),
         "split" => Some(EffectorMethod::Split),
         "createApi" => Some(EffectorMethod::CreateApi),
+        "perform" => Some(EffectorMethod::Perform),
 
         "useEvent" => Some(EffectorMethod::UseEvent),
         "useGate" => Some(EffectorMethod::UseGate),

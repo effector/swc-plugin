@@ -31,9 +31,9 @@ impl MethodTransformer<'_> {
 
             EffectorMethod::Restore => self.transform_restore(node),
 
-            EffectorMethod::Attach | EffectorMethod::Forward => {
-                self.transform_op_single(node)
-            }
+            EffectorMethod::Attach
+            | EffectorMethod::Forward
+            | EffectorMethod::Perform => self.transform_op_single(node),
 
             EffectorMethod::Combine
             | EffectorMethod::Sample
