@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use effector_plugin_core::{Config, HotReplacementMode};
 use swc_core::{
     common::{Span, util::take::Take},
     ecma::{
@@ -13,7 +14,6 @@ use tools::HmrToolMap;
 
 use self::{finder::CallFinder, tools::HmrTool};
 use crate::{
-    config::{Config, HotReplacementMode},
     utils::{EffectorMatcher, UniqueId},
     visitors::VisitorMeta,
 };

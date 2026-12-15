@@ -6,3 +6,6 @@ description = "Compiler-independent logic of the Effector SWC plugin"
 
 edition = "2024"
 publish = false
+
+[dependencies]
+serde = { version = "1.0.228", features = ["derive"] }

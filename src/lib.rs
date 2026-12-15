@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+pub use effector_plugin_core::Config;
 use swc_core::{
     common::{pass::Optional, sync::Lrc},
     ecma::{
@@ -9,13 +10,12 @@ use swc_core::{
     plugin::{plugin_transform, proxies::TransformPluginProgramMetadata},
 };
 
-pub use crate::{config::Config, visitors::VisitorMeta};
+pub use crate::visitors::VisitorMeta;
 use crate::{
-    utils::path::filename_from_meta,
+    utils::{emit, path::filename_from_meta},
     visitors::{analyzer, force_scope, hmr, unit_identifier},
 };
 
-mod config;
 mod constants;
 mod sid;
 mod state;
@@ -63,11 +63,18 @@ pub fn process_transform(
         state: Default::default(),
     };
 
-    meta.config.check();
+    check_config(&meta.config);
 
     let mut visitor = effector(meta);
 
     program.visit_mut_with(&mut visitor);
 
     program
+}
+
+/// Reports options the plugin cannot honor as compilation errors.
+pub fn check_config(config: &Config) {
+    if let Err(diagnostic) = config.check() {
+        emit(diagnostic);
+    }
 }
