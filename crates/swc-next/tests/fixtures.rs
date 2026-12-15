@@ -37,8 +37,8 @@ struct TestConfig {
     __file: Option<String>,
 }
 
-fn parse<'a>(allocator: &'a Allocator, source: &'a str) -> AstCtx<'a> {
-    let options = Options { lang: Lang::from_path("input.js"), ..Options::default() };
+fn parse<'a>(allocator: &'a Allocator, name: &str, source: &'a str) -> AstCtx<'a> {
+    let options = Options { lang: Lang::from_path(name), ..Options::default() };
     let parsed = Parser::init(allocator, source, options, NoTokenParserConfig).parse();
 
     assert!(
@@ -89,9 +89,9 @@ impl<'ast> VisitMut<'ast> for Normalize<'_, 'ast> {
 }
 
 /// The code as swc-next prints it.
-fn normalize(code: &str) -> String {
+fn normalize(name: &str, code: &str) -> String {
     let allocator = Allocator::new();
-    let mut ctx = parse(&allocator, code);
+    let mut ctx = parse(&allocator, name, code);
     let program = ctx.root_program();
 
     // SAFETY: The visitor only uses handles from this AST.
@@ -100,13 +100,12 @@ fn normalize(code: &str) -> String {
     print(&mut ctx)
 }
 
-fn transform(input: &str, config: &Config, path: &str) -> String {
+fn transform(input: &str, config: &Config, file: &File) -> String {
     let allocator = Allocator::new();
-    let mut ctx = parse(&allocator, input);
-    let file = File { name: "input.js", path };
+    let mut ctx = parse(&allocator, file.name, input);
 
     // SAFETY: The plugin only uses handles from this AST.
-    effector(unsafe { ctx.ast_mut() }, config, &file);
+    effector(unsafe { ctx.ast_mut() }, config, file);
 
     print(&mut ctx)
 }
@@ -180,8 +179,9 @@ fn fixtures() {
             None => expected,
         };
 
-        let actual = normalize(&transform(&input, &config, path));
-        let expected = normalize(&expected);
+        let file = File { name: "input.js", path };
+        let actual = normalize(file.name, &transform(&input, &config, &file));
+        let expected = normalize(file.name, &expected);
 
         if actual == expected {
             passed += 1;
@@ -215,4 +215,41 @@ fn fixtures() {
 
     eprintln!("{passed} match, {} do not", failed.len());
     assert!(failed.is_empty());
+}
+
+/// SWC hosts strip TypeScript before plugins run: by then `export =` is a
+/// `module.exports` assignment at the end, and `import x = require()` a
+/// variable, so `withFactory` is imported before the first ES import.
+/// `@swc/core` 1.16.2 gives this, with those two lines stripped, but with
+/// `sid: "6i5taswf"`: ahash hashes SIDs otherwise in Wasm than natively.
+#[test]
+fn typescript_imports() {
+    // Not indented, as the SID hashes the line and column of the call.
+    let input = r#"const first = 1;
+export = first;
+import fs = require("fs");
+fs.readFileSync;
+import { createQuery } from "@farfetched/core";
+createQuery();
+"#;
+    let expected = r#"
+        const first = 1;
+        export = first;
+        import fs = require("fs");
+        fs.readFileSync;
+        import { withFactory as _effector$factory } from "effector";
+        import { createQuery } from "@farfetched/core";
+        _effector$factory({
+            sid: "d9lkjqa7",
+            method: "createQuery",
+            fn: () => createQuery()
+        });
+    "#;
+    let config: Config = serde_json::from_str("{}").unwrap();
+    let file = File { name: "input.ts", path: "input.ts" };
+
+    assert_eq!(
+        normalize(file.name, &transform(input, &config, &file)),
+        normalize(file.name, expected)
+    );
 }

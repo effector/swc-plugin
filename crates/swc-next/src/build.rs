@@ -165,8 +165,9 @@ pub(crate) fn const_declaration(ast: &mut Ast<'_>, name: AstUtf8, init: Expr) ->
 }
 
 /// Puts `statements` in the program's body before its first import or
-/// export, or first if it has none, as `swc_core` puts its imports before
-/// the first `ModuleDecl`.
+/// export, or first if it has none: `swc_core` puts its imports before the
+/// first `ModuleDecl`. TypeScript's `import x = require()` and `export =`
+/// are not counted, as SWC hosts strip TypeScript before running plugins.
 pub(crate) fn insert_before_imports(
     ast: &mut Ast<'_>,
     program: Program,
@@ -186,8 +187,6 @@ pub(crate) fn insert_before_imports(
                     | StmtData::ExportNamedDeclaration(_)
                     | StmtData::ExportDefaultDeclaration(_)
                     | StmtData::ExportAllDeclaration(_)
-                    | StmtData::TsExportAssignment(_)
-                    | StmtData::TsNamespaceExportDeclaration(_)
             )
         })
         .unwrap_or(0);
