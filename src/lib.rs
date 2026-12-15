@@ -16,7 +16,6 @@ use crate::{
     visitors::{analyzer, force_scope, hmr, unit_identifier},
 };
 
-mod sid;
 mod state;
 mod utils;
 mod visitors;

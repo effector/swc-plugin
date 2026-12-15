@@ -307,6 +307,8 @@ checksum = "fd8e701084c37e7ef62d3f9e453b618130cbc0ef3573847785952a3ac3f746bf"
 name = "effector-plugin-core"
 version = "0.0.0"
 dependencies = [
+ "ahash",
+ "radix_fmt",
  "serde",
  "serde_json",
 ]
@@ -315,9 +317,7 @@ dependencies = [
 name = "effector-swc-plugin"
 version = "2.0.0"
 dependencies = [
- "ahash",
  "effector-plugin-core",
- "radix_fmt",
  "serde",
  "serde_json",
  "swc_core",

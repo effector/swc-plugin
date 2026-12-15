@@ -10,4 +10,12 @@ impl Diagnostic {
         message: "effector: hmr detection is not supported by swc plugin",
         note:    "consider specifying the mode explicitly",
     };
+
+    /// See <https://github.com/effector/swc-plugin/issues/39>.
+    pub const MISSING_POSITION: Self = Self {
+        message: "effector: cannot derive a Stable ID as this call has no source code \
+                  position information",
+        note:    "verify plugin usage and ordering, as an earlier transform may have \
+                  erased source mapping data (commonly, React Compiler)",
+    };
 }

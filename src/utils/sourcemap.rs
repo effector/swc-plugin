@@ -1,7 +1,7 @@
-use swc_core::{
-    common::{BytePos, Loc, SourceMapper},
-    plugin::errors::HANDLER,
-};
+use effector_plugin_core::Diagnostic;
+use swc_core::common::{BytePos, Loc, SourceMapper};
+
+use crate::utils::emit;
 
 pub(crate) trait SourceMapperExt {
     fn try_lookup_pos(&self, pos: BytePos) -> Option<Loc>;
@@ -10,19 +10,7 @@ pub(crate) trait SourceMapperExt {
 impl<T: SourceMapper + ?Sized> SourceMapperExt for T {
     fn try_lookup_pos(&self, pos: BytePos) -> Option<Loc> {
         if pos.is_dummy() {
-            HANDLER.with(|handler| {
-                // https://github.com/effector/swc-plugin/issues/39
-                handler
-                    .struct_err(
-                        "effector: cannot derive a Stable ID as this call has no source \
-                         code position information",
-                    )
-                    .note(
-                        "verify plugin usage and ordering, as an earlier transform may \
-                         have erased source mapping data (commonly, React Compiler)",
-                    )
-                    .emit()
-            });
+            emit(Diagnostic::MISSING_POSITION);
 
             return None;
         }

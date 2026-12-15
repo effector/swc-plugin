@@ -5,7 +5,7 @@ use swc_core::{
 };
 
 use super::{
-    call_identity::CallIdentity,
+    call_identity::{generate, identity},
     config::{CallExprExt, ConfigArg},
 };
 use crate::{
@@ -49,7 +49,7 @@ impl MethodTransformer<'_> {
 
     fn prepare_config(&self, node: &mut CallExpr, at: usize) -> Option<ExprOrSpread> {
         let loc = self.mapper.try_lookup_pos(node.span.lo)?;
-        let config = CallIdentity::new(self.name, loc).generate(self.config);
+        let config = generate(&identity(self.name, loc), self.config);
 
         let config = match node.take_config_arg_at(at) {
             ConfigArg::Present(user) => UObject::insert_and(config, user),
@@ -93,7 +93,7 @@ impl MethodTransformer<'_> {
         let Some(loc) = self.mapper.try_lookup_pos(node.span.lo) else { return };
         let ConfigArg::Present(user) = node.take_config_arg_at(0) else { return };
 
-        let config = CallIdentity::new(self.name, loc).generate(self.config);
+        let config = generate(&identity(self.name, loc), self.config);
         let config = UObject::and_or(*user, config.into());
 
         node.args = vec![config.into()];
@@ -107,7 +107,7 @@ impl MethodTransformer<'_> {
             _ => self.name,
         };
 
-        let config = CallIdentity::new(name, loc).generate(self.config);
+        let config = generate(&identity(name, loc), self.config);
 
         let and = ArrayLit {
             span:  DUMMY_SP,

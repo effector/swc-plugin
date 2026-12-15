@@ -8,6 +8,8 @@ edition = "2024"
 publish = false
 
 [dependencies]
+ahash = { version = "0.8.12", features = ["std"], default-features = false }
+radix_fmt = "1.0.0"
 serde = { version = "1.0.228", features = ["derive"] }
 
 [dev-dependencies]

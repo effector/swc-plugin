@@ -8,6 +8,7 @@ pub use self::{
     config::{Config, ForceScope, HotReplacement, HotReplacementMode},
     constants::EffectorMethod,
     diagnostic::Diagnostic,
+    identity::{CallIdentity, Location, UnitConfig},
     imports::{is_factory_import, is_tracked_library},
     method::{to_domain_method, to_method},
     path::relative_file,
@@ -16,6 +17,8 @@ pub use self::{
 mod config;
 mod constants;
 mod diagnostic;
+mod identity;
 mod imports;
 mod method;
 mod path;
+mod sid;
