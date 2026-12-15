@@ -5,7 +5,7 @@ use swc_core::ecma::{
 
 use crate::{constants::EffectorMethod, utils::EffectorMatcher};
 
-const CALLS: [EffectorMethod; 14] = [
+const CALLS: [EffectorMethod; 15] = [
     EffectorMethod::Store,
     EffectorMethod::Event,
     EffectorMethod::Effect,
@@ -18,6 +18,7 @@ const CALLS: [EffectorMethod; 14] = [
     EffectorMethod::Attach,
     EffectorMethod::Split,
     EffectorMethod::CreateApi,
+    EffectorMethod::Perform,
     EffectorMethod::Gate,
     EffectorMethod::Factory,
 ];

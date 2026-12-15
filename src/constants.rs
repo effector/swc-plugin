@@ -18,6 +18,7 @@ pub enum EffectorMethod {
     Attach,
     Split,
     CreateApi,
+    Perform,
 
     // effector factory
     Factory,
