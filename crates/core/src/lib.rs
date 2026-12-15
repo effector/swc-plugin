@@ -14,6 +14,8 @@ pub use self::{
     path::relative_file,
 };
 
+pub mod hmr;
+
 mod config;
 mod constants;
 mod diagnostic;
@@ -22,3 +24,7 @@ mod imports;
 mod method;
 mod path;
 mod sid;
+
+/// Prefix of identifiers the plugin generates, so they cannot clash with user
+/// code.
+pub const UNIQUE_PREFIX: &str = "_effector$";

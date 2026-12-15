@@ -1,24 +1,7 @@
+pub(super) use effector_plugin_core::hmr::HmrTool;
 use swc_core::ecma::ast::Id;
 
 use crate::utils::UniqueId;
-
-#[derive(Debug, Eq, PartialEq, Copy, Clone, Hash)]
-pub(super) enum HmrTool {
-    WithRegion,
-    ClearNode,
-    CreateNode,
-}
-
-impl HmrTool {
-    const SPECIFIERS: [&'static str; 3] = ["withRegion", "clearNode", "createNode"];
-
-    pub const LIST: [HmrTool; 3] =
-        [HmrTool::WithRegion, HmrTool::ClearNode, HmrTool::CreateNode];
-
-    pub fn as_str(&self) -> &'static str {
-        Self::SPECIFIERS[*self as usize]
-    }
-}
 
 #[derive(Debug)]
 pub(super) struct HmrToolMap {
