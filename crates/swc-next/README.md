@@ -55,7 +55,7 @@ without it. This includes copying the AST to the plugin and back.
     which `@swc/core` does not parse.
 
 In swc-next, the Wasm plugin takes 1.7–2× the native time and about 1/30 of
-the time the plugin adds in `@swc/core`. Compiling the 166 KB plugin takes
+the time the plugin adds in `@swc/core`. Compiling the 165 KB plugin takes
 about 380 ms once; swc-next can cache the compiled module.
 
 The plugin resolves scopes itself (see below), which `@swc/core` does before
