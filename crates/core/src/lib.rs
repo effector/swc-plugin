@@ -10,6 +10,7 @@ pub use self::{
     diagnostic::Diagnostic,
     identity::{CallIdentity, Location, UnitConfig},
     imports::{is_factory_import, is_tracked_library},
+    location::{Locator, Position},
     method::{ConfigArg, SidRewrite, Slot, hiding_spread, to_domain_method, to_method},
     path::relative_file,
 };
@@ -21,6 +22,7 @@ mod constants;
 mod diagnostic;
 mod identity;
 mod imports;
+mod location;
 mod method;
 mod path;
 mod sid;
