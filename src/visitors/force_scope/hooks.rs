@@ -1,6 +1,10 @@
 use swc_core::{
     common::util::take::Take,
-    ecma::{ast::*, utils::ExprFactory, visit::VisitMut},
+    ecma::{
+        ast::*,
+        utils::ExprFactory,
+        visit::{VisitMut, VisitMutWith},
+    },
     quote,
 };
 
@@ -76,6 +80,8 @@ impl ForceHooksScope {
 
 impl VisitMut for ForceHooksScope {
     fn visit_mut_call_expr(&mut self, node: &mut CallExpr) {
+        node.visit_mut_children_with(self);
+
         let state = self.state.borrow();
 
         let method = node
