@@ -4,6 +4,13 @@
 
 This plugin supports `swc_core@80.0.0+` and `@swc/core@1.16.0+` with stable Plugin ABI (v2) and targets the _latest_ version available. Breaking changes in Plugin ABI by SWC require a major version bump.
 
+### Layout
+
+The repository is a Cargo workspace:
+
+- `crates/core` (`effector-plugin-core`) holds everything that does not touch an AST: configuration, recognized imports and methods, where a unit config goes in each call, and SID hashing. It has no SWC dependency, so other compiler front ends can share it.
+- The root crate is the `swc_core` front end: it matches and rewrites SWC's AST using the decisions from `crates/core`.
+
 ### Making Changes
 
 Changelog is managed with `@changesets/cli`. When making changes to the plugin code document them briefly using `pnpm changeset` before committing.
@@ -12,7 +19,7 @@ Changelog is managed with `@changesets/cli`. When making changes to the plugin c
 
 #### Fixtures
 
-Plugin Transform is run against a set of JS code samples (located at `tests/fixtures`) directly. Run manually with `cargo test`.
+Plugin Transform is run against a set of JS code samples (located at `tests/fixtures`) directly. Run manually with `cargo test`, which also runs the unit tests in `crates/core`.
 
 #### Continuous Integration
 
