@@ -46,11 +46,20 @@ impl MethodTransformer<'_> {
         };
     }
 
+    /// The config for the argument at `at`, merged with the one there. `None`
+    /// if that argument is a spread: the call is then left as it is, as a
+    /// config in its place would drop the arguments the spread passes.
     fn prepare_config(&self, node: &CallExpr, at: usize) -> Option<ExprOrSpread> {
+        let existing = match node.args.get(at) {
+            Some(ExprOrSpread { spread: Some(_), .. }) => return None,
+            Some(ExprOrSpread { expr, spread: None }) => Some(expr),
+            None => None,
+        };
+
         let loc = self.mapper.try_lookup_pos(node.span.lo)?;
         let mut config = CallIdentity::new(self.name, loc).generate(self.config);
 
-        if let Some(ExprOrSpread { expr, spread: None }) = node.args.get(at) {
+        if let Some(expr) = existing {
             UObject::insert_and(&mut config, expr.clone());
         };
 

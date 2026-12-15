@@ -52,3 +52,21 @@ const $restoredConfig = restore(fx, 0, {
 });
 // --- invalid: single ---
 const $restoredOneArg = restore(fx);
+// --- spread: config (skip) ---
+const $restoredSpread = restore(fx, 0, ...[
+    {
+        name: "old"
+    }
+]);
+// --- spread: before config (treat as no spread) ---
+const $restoredSpreadState = restore(fx, ...[
+    0
+], {
+    sid: "33m4srq1",
+    name: "$restoredSpreadState",
+    loc: {
+        file: "input.js",
+        line: 15,
+        column: 29
+    }
+});

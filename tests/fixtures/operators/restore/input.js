@@ -9,3 +9,7 @@ const $restoredEvent = restore(event, 0);
 const $restoredConfig = restore(fx, 0, { name: "old" });
 // --- invalid: single ---
 const $restoredOneArg = restore(fx);
+// --- spread: config (skip) ---
+const $restoredSpread = restore(fx, 0, ...[{ name: "old" }]);
+// --- spread: before config (treat as no spread) ---
+const $restoredSpreadState = restore(fx, ...[0]);
