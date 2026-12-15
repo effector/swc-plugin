@@ -1,0 +1,8 @@
+[package]
+name = "effector-plugin-core"
+version = "0.0.0"
+
+description = "Compiler-independent logic of the Effector SWC plugin"
+
+edition = "2024"
+publish = false

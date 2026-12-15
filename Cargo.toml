@@ -8,6 +8,10 @@ description = "SWC Plugin for Effector"
 edition = "2024"
 publish = false
 
+[workspace]
+members = [".", "crates/core"]
+default-members = [".", "crates/core"]
+
 [profile.release]
 lto = true
 debug = "none"
