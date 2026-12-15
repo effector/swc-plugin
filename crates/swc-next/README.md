@@ -1,0 +1,103 @@
+# effector-swc-next-plugin (prototype)
+
+The plugin as a [swc-next](https://github.com/swc-project/swc-next) Wasm
+plugin, built on `crates/core` like the `swc_core` front end in the
+repository root. It ports the import analysis and the SIDs: units and
+factories get the same configs as from the published plugin, and when built
+as Wasm, the same SIDs. Force-scope and HMR are not ported.
+
+It is not published. It exists to measure the plugin on swc-next and to find
+what swc-next's plugin API lacks for it.
+
+## Building and testing
+
+It has its own lockfile, so it is a workspace of its own, but it uses the
+root's toolchain (in `rust-toolchain.toml`). SIDs are hashed with ahash, like
+in the root crate, and ahash's output depends on the compiler and the target:
+native builds, as in `cargo test`, give the SIDs in the fixtures, and Wasm
+builds give the published plugin's. In this directory:
+
+```sh
+cargo test                     # runs the repository's fixtures, see below
+cargo build --release --lib --target wasm32-unknown-unknown
+cargo run --release --example bench --features bench -- \
+    target/wasm32-unknown-unknown/release/effector_swc_next_plugin.wasm FILE...
+```
+
+`tests/fixtures.rs` runs the fixtures in `../../tests/fixtures`, but the ones
+for HMR and force-scope, and compares the result with their `output.js` once
+swc-next has parsed and printed both. 35 of 38 match. The other 3 have a
+local binding with the name of an effector import; see "No scope
+information" below.
+
+`examples/bench.rs` runs the plugin natively and as Wasm in swc-next's plugin
+runtime, checks that both give the same output but for SIDs, and prints the
+median time of the plugin's step for each file.
+
+## Performance
+
+The plugin's own time, on an Apple M4 Max: median of 30 runs, with the
+default config. For swc-next, the time of `transform`, natively and as Wasm.
+For `swc_core`, the published plugin in `@swc/core` 1.16.2: the time
+`transformSync` takes with it minus the time without it. This includes
+copying the AST to the plugin and back.
+
+| File                             | Units | swc-next native | swc-next Wasm | `@swc/core` Wasm |
+| -------------------------------- | ----: | --------------: | ------------: | ---------------: |
+| 10,000 units (2,000 × 5 methods) | 10000 |          3.3 ms |        5.6 ms |          82.1 ms |
+| three.js 0.138.3                 |     0 |          0.7 ms |        1.3 ms |          58.4 ms |
+| typescript.js                    |     0 |          4.2 ms |        7.6 ms |         315.1 ms |
+| All 18 files[^files]             |       |         11.9 ms |       21.5 ms |         688.6 ms |
+
+[^files]:
+    The 10,000-unit file, and `tasks/benchmark/files` and
+    `js-plugin/fixtures/hello.js` in swc-next without `kitchen-sink.tsx`,
+    which `@swc/core` does not parse.
+
+In swc-next, the Wasm plugin takes 1.7–2× the native time and about 1/30 of
+the time the plugin adds in `@swc/core`. Compiling the 111 KB plugin takes
+350 ms once; swc-next can cache the compiled module.
+
+The prototype resolves no scopes (see below). Resolving them in the plugin
+would cost more time; in `@swc/core` the host resolves them before the plugin
+runs.
+
+## Differences from the published plugin
+
+- **No config.** swc-next calls a Wasm plugin with the AST only. The Wasm
+  entry uses the config's defaults: names on, `loc` off, no `factories`.
+  `effector()` takes a config for native use and tests.
+- **No file name.** SIDs hash the file name, and relative `factories` are
+  resolved against the file's path. The Wasm entry uses `input.js` for both.
+- **No scope information.** `swc_core` hosts run the resolver before
+  plugins, so the plugin matches calls to the bindings of effector's imports.
+  swc-next gives plugins no scope information, so this crate matches names:
+  `function f(createStore) { createStore() }` is taken for effector's
+  `createStore`. This is why 3 fixtures differ.
+- **No hygiene.** `swc_core` makes `_effector$factory` a private identifier,
+  which SWC's hygiene renames if the file has the name. Here the name gets a
+  suffix if the source has it anywhere.
+- **No diagnostics.** The published plugin reports a call without a
+  position as an error, and so is a call whose config a spread argument
+  hides, such as `createStore(0, ...rest)`. A swc-next plugin has no way to
+  report them, so these calls are left unchanged.
+- **Optional chains.** `swc_core` parses a call in an optional chain, such as
+  `a?.b()`, as an `OptCall`, which the plugin never transforms. Here only the
+  outermost call of a chain is left alone.
+
+Lines and columns come from the source text (`Locator` in `crates/core`),
+as SWC's source map is not there; they match `lookup_char_pos`.
+
+## What swc-next's plugin API lacks
+
+For the plugin to be published for swc-next, plugins would need:
+
+1. A config, per plugin. `wasm_plugin!` takes `fn(&Allocator, &mut AstCtx)`.
+2. The file name as given to the host, and the working directory.
+3. Scope information, at least which binding an identifier refers to, as
+   swc-next's own transforms get from `semantic()`.
+4. A way to report diagnostics: there is a `Diagnostic` type, which only the
+   parser fills.
+5. Private identifiers, or hygiene after plugins.
+6. A way for users to load a plugin: `WasmPluginRuntime` in the `swc_next`
+   crate is the only one, and the 0.11.0 release predates it.

@@ -11,6 +11,8 @@ publish = false
 [workspace]
 members = [".", "crates/core"]
 default-members = [".", "crates/core"]
+# A workspace of its own: it needs another toolchain.
+exclude = ["crates/swc-next"]
 
 [profile.release]
 lto = true

@@ -10,6 +10,7 @@ The repository is a Cargo workspace:
 
 - `crates/core` (`effector-plugin-core`) holds everything that does not touch an AST: configuration, recognized imports and methods, where a unit config goes in each call, and SID hashing. It has no SWC dependency, so other compiler front ends can share it.
 - The root crate is the `swc_core` front end: it matches and rewrites SWC's AST using the decisions from `crates/core`.
+- `crates/swc-next` is a prototype front end for swc-next's Wasm plugins, which needs its own lockfile and so is a workspace of its own. Its README has the details.
 
 ### Making Changes
 

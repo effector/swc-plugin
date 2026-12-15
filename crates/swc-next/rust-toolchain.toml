@@ -1,0 +1,6 @@
+# The root's toolchain: SIDs hash with ahash, whose output depends on the
+# compiler, so the fixtures' SIDs hold only with the same one.
+[toolchain]
+channel = "nightly-2026-09-17"
+profile = "default"
+targets = ["wasm32-unknown-unknown"]

@@ -1,0 +1,3 @@
+# swc-next's plugin provider keeps the first 1 MiB of linear memory for itself.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "link-arg=--global-base=1114112"]
