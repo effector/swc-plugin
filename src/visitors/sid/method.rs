@@ -1,3 +1,4 @@
+use effector_plugin_core::EffectorMethod;
 use swc_core::{
     common::{DUMMY_SP, SourceMapper},
     ecma::{ast::*, atoms::Atom},
@@ -9,7 +10,6 @@ use super::{
 };
 use crate::{
     Config,
-    constants::EffectorMethod,
     utils::{SourceMapperExt, UObject},
 };
 

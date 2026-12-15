@@ -1,11 +1,10 @@
-use std::{borrow::Borrow, path::Path, rc::Rc};
+use std::rc::Rc;
 
+use effector_plugin_core::{Config, is_factory_import, is_tracked_library, to_method};
 use swc_core::ecma::{ast::*, visit::VisitMut};
 
 use crate::{
-    Config,
-    constants::INTERNAL,
-    utils::{Imported, Resolve, to_method},
+    utils::Imported,
     visitors::{MutableState, VisitorMeta},
 };
 
@@ -24,49 +23,6 @@ pub(crate) fn analyzer(meta: &VisitorMeta) -> impl VisitMut + use<> {
 }
 
 impl Analyzer {
-    fn is_factory(&self, import: &str) -> bool {
-        let is_relative = import.starts_with("./") || import.starts_with("../");
-
-        if is_relative {
-            let import_path = Path::new(&self.file)
-                .parent()
-                .unwrap()
-                .join(import)
-                .resolve();
-
-            // Only custom factories define relative paths
-            return self
-                .config
-                .factories
-                .iter()
-                .filter(|factory| factory.starts_with("./"))
-                .map(|factory| Path::new(factory).resolve())
-                .any(|factory| *factory == import_path);
-        }
-
-        // Lax rules for built-in factories: match by prefix for patronum/*
-        if INTERNAL
-            .factories
-            .iter()
-            .filter_map(|&factory| import.strip_prefix(factory))
-            .any(|import| import.is_empty() || import.starts_with('/'))
-        {
-            return true;
-        }
-
-        // Strict rules for custom factories
-        if self
-            .config
-            .factories
-            .iter()
-            .any(|factory| factory == import)
-        {
-            return true;
-        };
-
-        false
-    }
-
     fn match_effector(&mut self, specifier: &ImportSpecifier) {
         let mut state = self.state.borrow_mut();
 
@@ -98,13 +54,13 @@ impl VisitMut for Analyzer {
     fn visit_mut_import_decl(&mut self, node: &mut ImportDecl) {
         let import = node.src.value.to_string_lossy();
 
-        if INTERNAL.tracked.contains(&import.borrow()) {
+        if is_tracked_library(&import) {
             node.specifiers
                 .iter()
                 .for_each(|spec| self.match_effector(spec));
         };
 
-        if self.is_factory(import.borrow()) {
+        if is_factory_import(&self.config, &self.file, &import) {
             node.specifiers
                 .iter()
                 .for_each(|spec| self.match_factory(spec));

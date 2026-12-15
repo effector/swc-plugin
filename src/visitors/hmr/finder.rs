@@ -1,9 +1,10 @@
+use effector_plugin_core::EffectorMethod;
 use swc_core::ecma::{
     ast::*,
     visit::{Visit, VisitWith},
 };
 
-use crate::{constants::EffectorMethod, utils::EffectorMatcher};
+use crate::utils::EffectorMatcher;
 
 const CALLS: [EffectorMethod; 15] = [
     EffectorMethod::Store,

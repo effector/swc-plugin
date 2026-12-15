@@ -1,12 +1,12 @@
 use std::ops::DerefMut;
 
+use effector_plugin_core::EffectorMethod;
 use swc_core::ecma::{
     ast::*,
     visit::{VisitMut, VisitMutWith},
 };
 
 use crate::{
-    constants::EffectorMethod,
     utils::{TryKeyOf, UObject},
     visitors::{MutableState, VisitorMeta},
 };

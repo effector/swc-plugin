@@ -1,6 +1,6 @@
 use crate::constants::EffectorMethod;
 
-pub(crate) fn to_method(name: &str) -> Option<EffectorMethod> {
+pub fn to_method(name: &str) -> Option<EffectorMethod> {
     match name {
         "createStore" => Some(EffectorMethod::Store),
         "createEvent" => Some(EffectorMethod::Event),
@@ -36,7 +36,7 @@ pub(crate) fn to_method(name: &str) -> Option<EffectorMethod> {
     }
 }
 
-pub(crate) fn to_domain_method(name: &str) -> Option<EffectorMethod> {
+pub fn to_domain_method(name: &str) -> Option<EffectorMethod> {
     match name {
         "store" | "createStore" => Some(EffectorMethod::Store),
         "event" | "createEvent" => Some(EffectorMethod::Event),
