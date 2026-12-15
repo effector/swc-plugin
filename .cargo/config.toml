@@ -1,2 +1,5 @@
 [alias]
 build-plugin = "build --target wasm32-wasip1"
+
+[target.wasm32-wasip1]
+runner = "scripts/wasi-runner.mjs"

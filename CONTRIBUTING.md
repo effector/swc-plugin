@@ -21,6 +21,8 @@ Changelog is managed with `@changesets/cli`. When making changes to the plugin c
 
 Plugin Transform is run against a set of JS code samples (located at `tests/fixtures`) directly. Run manually with `cargo test`, which also runs the unit tests in `crates/core`.
 
+The published plugin is 32-bit Wasm, where ahash produces other SIDs than in `cargo test`. To check those, run the core crate's tests as Wasm under Node's WASI: `cargo test -p effector-plugin-core --target wasm32-wasip1`.
+
 #### Continuous Integration
 
 GitHub Actions runs the checks in `.github/workflows/ci.yml` on every pull request and push to `master`. Run them before pushing to catch failures early.
