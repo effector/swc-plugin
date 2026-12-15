@@ -1,6 +1,6 @@
 //! Runs the `swc_core` plugin's fixtures through this crate and compares the
 //! results with their `output.js`, printing both with swc-next. Fixtures for
-//! HMR and force-scope, which this crate does not port, are skipped.
+//! HMR, which this crate does not port, are skipped.
 
 use std::{
     fs,
@@ -22,11 +22,15 @@ const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixture
 
 /// Bindings that SWC's hygiene renamed in `output.js`, as `(renamed,
 /// original)`. It runs after plugins in SWC hosts; swc-next has none.
-const RENAMED: [(&str, &[(&str, &str)]); 4] = [
+const RENAMED: [(&str, &[(&str, &str)]); 5] = [
     ("imports/shadowed", &[("createStore1", "createStore")]),
     ("operators/attach", &[("attach1", "attach")]),
     ("operators/split", &[("split1", "split")]),
     ("store/reference", &[("createStore1", "createStore")]),
+    (
+        "view/force_scope/use_store_map/push",
+        &[("b1", "b"), ("c1", "c")],
+    ),
 ];
 
 #[derive(Deserialize)]
@@ -164,11 +168,7 @@ fn fixtures() {
         let config: Config = serde_json::from_str(&raw).unwrap();
         let test: TestConfig = serde_json::from_str(&raw).unwrap();
 
-        if config.check().is_err()
-            || config.hmr.enabled()
-            || config.force_scope.hooks()
-            || config.force_scope.reflect()
-        {
+        if config.check().is_err() || config.hmr.enabled() {
             continue;
         }
 

@@ -1,6 +1,6 @@
 //! A prototype of the plugin for swc-next's Wasm plugin API: it finds
-//! effector's imports and gives units SIDs, as `analyzer` and
-//! `unit_identifier` do for `swc_core`. Force-scope and HMR are not ported.
+//! effector's imports, gives units SIDs and forces scope, as `analyzer`,
+//! `unit_identifier` and `force_scope` do for `swc_core`. HMR is not ported.
 //!
 //! swc-next gives a plugin neither a config nor the file's name, so the Wasm
 //! entry uses fixed ones. See README.md for this and the other differences.

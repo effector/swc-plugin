@@ -1,14 +1,15 @@
 use std::{collections::HashSet, mem};
 
 use effector_plugin_core::{
-    CallIdentity, Config, ConfigArg, Locator, SidRewrite, Slot, hiding_spread,
+    CallIdentity, Config, ConfigArg, EffectorMethod, Locator, SidRewrite, Slot,
+    hiding_spread,
 };
 use swc_next_allocator::wtf8::Wtf8;
 use swc_next_ecma_ast::{
     Argument, ArgumentData, AssignmentExpression, AssignmentTargetData, Ast, AstUtf8,
     AstWtf8, BindingPatternData, CallExpression, ChainExpression, Class, ClassType,
-    DUMMY_SP, Expr, ExprData, GetSpan, ImportExpression, NodeId, ObjectProperty,
-    ObjectPropertyKind, Program, PropertyKeyData, PropertyKind,
+    DUMMY_SP, Expr, ExprData, GetSpan, ImportExpression, NodeId, ObjectExpression,
+    ObjectProperty, ObjectPropertyKind, Program, PropertyKeyData, PropertyKind,
     SimpleAssignmentTargetData, SwitchStatement, VariableDeclarator, VisitMut,
     VisitMutWith,
 };
@@ -16,7 +17,7 @@ use swc_next_ecma_ast::{
 use crate::{
     analyzer::Imports,
     build::{
-        Strings, argument, arrow, call, ident, import_from_effector,
+        Strings, argument, arrow, as_object, call, has_key, ident, import_from_effector,
         insert_before_imports, mark_optional_calls, number, object, prop, push_argument,
         string, unique_name,
     },
@@ -36,7 +37,8 @@ struct Name<'a> {
 }
 
 /// Gives effector's units and factories configs with SIDs, as
-/// `unit_identifier` does for `swc_core`.
+/// `unit_identifier` does for `swc_core`, and forces scope in hooks and
+/// `reflect`, as the `force_scope` visitors do before it.
 pub(crate) struct UnitIdentifier<'a, 'ast> {
     ast:     &'a mut Ast<'ast>,
     config:  &'a Config,
@@ -47,6 +49,9 @@ pub(crate) struct UnitIdentifier<'a, 'ast> {
     /// Calls after the first `?.` of their chain.
     optional_calls: HashSet<NodeId>,
     current: Option<Name<'ast>>,
+    /// Off in variables' binding patterns, which `swc_core`'s unit
+    /// identifier does not visit but its force-scope visitors do.
+    units: bool,
 
     // Made when the first unit needs them, so that files without units do
     // not pay for them.
@@ -70,6 +75,7 @@ impl<'a, 'ast> UnitIdentifier<'a, 'ast> {
             strings: Strings::default(),
             optional_calls: HashSet::new(),
             current: None,
+            units: true,
             locator: None,
             file_value: None,
             with_factory: None,
@@ -152,6 +158,149 @@ impl<'a, 'ast> UnitIdentifier<'a, 'ast> {
             },
         }
     }
+
+    // --- force-scope ---
+
+    /// Adds `forceScope` to hooks and `reflect`, as `swc_core`'s
+    /// force-scope visitors do: they match imported names only.
+    fn force_scope(&mut self, node: CallExpression) {
+        let reflect = self.config.force_scope.reflect();
+        let hooks = self.config.force_scope.hooks();
+
+        if !reflect && !hooks {
+            return;
+        }
+
+        let Some(method) = self.matcher.callee_alias(self.ast, node.callee(self.ast))
+        else {
+            return;
+        };
+
+        match method {
+            EffectorMethod::Reflect
+            | EffectorMethod::ReflectList
+            | EffectorMethod::ReflectVariant
+                if reflect =>
+            {
+                self.force_reflect(node)
+            }
+            EffectorMethod::UseUnit
+            | EffectorMethod::UseEvent
+            | EffectorMethod::UseStore
+                if hooks =>
+            {
+                self.force_hook(node, 1)
+            }
+            EffectorMethod::UseList if hooks => self.force_hook(node, 2),
+            EffectorMethod::UseGate if hooks => {
+                if node.arguments(self.ast).len() == 1 {
+                    let props = object(self.ast, []);
+                    push_argument(self.ast, node, Argument::Expr(props));
+                }
+
+                self.force_hook(node, 2);
+            }
+            EffectorMethod::UseStoreMap if hooks => self.force_store_map(node),
+            _ => {}
+        }
+    }
+
+    fn force_scope_true(&mut self) -> ObjectPropertyKind {
+        let key = self.strings.get(self.ast, "forceScope");
+        let value = self.ast.expr_boolean_literal(DUMMY_SP, true);
+
+        prop(self.ast, key, value)
+    }
+
+    /// `reflect({ ... })` ->
+    /// `reflect({ ..., useUnitConfig: { forceScope: true } })`.
+    fn force_reflect(&mut self, node: CallExpression) {
+        let Some(config) = self.object_argument(node) else { return };
+
+        if has_key(self.ast, config, "useUnitConfig") {
+            return;
+        }
+
+        let force_scope = self.force_scope_true();
+        let use_unit_config = object(self.ast, [force_scope]);
+        let key = self.strings.get(self.ast, "useUnitConfig");
+        let use_unit_config = prop(self.ast, key, use_unit_config);
+
+        let props: Vec<_> = config
+            .properties(self.ast)
+            .iter()
+            .map(|id| self.ast.get_node_in_sub_range(id))
+            .chain([use_unit_config])
+            .collect();
+        let props = self.ast.add_sub_range(props);
+        config.set_properties(self.ast, props);
+    }
+
+    /// `useUnit(unit)` -> `useUnit(unit, { forceScope: true })`.
+    fn force_hook(&mut self, node: CallExpression, args: usize) {
+        if node.arguments(self.ast).len() == args {
+            let force_scope = self.force_scope_true();
+            let config = object(self.ast, [force_scope]);
+            push_argument(self.ast, node, Argument::Expr(config));
+        }
+    }
+
+    /// `useStoreMap(store, fn)` ->
+    /// `useStoreMap({ store, fn, keys: [], forceScope: true })`, and
+    /// `useStoreMap({ ... })` -> `useStoreMap({ forceScope: true, ... })`.
+    fn force_store_map(&mut self, node: CallExpression) {
+        match node.arguments(self.ast).len() {
+            2 => {
+                let (Some(store), Some(function)) =
+                    (argument(self.ast, node, 0), argument(self.ast, node, 1))
+                else {
+                    return;
+                };
+
+                let [store_key, fn_key, keys_key] =
+                    ["store", "fn", "keys"].map(|key| self.strings.get(self.ast, key));
+                let keys = self.ast.add_sub_range([] as [Option<Argument>; 0]);
+                let keys = self.ast.expr_array_expression(DUMMY_SP, keys);
+                let props = [
+                    prop(self.ast, store_key, store),
+                    prop(self.ast, fn_key, function),
+                    prop(self.ast, keys_key, keys),
+                    self.force_scope_true(),
+                ];
+                let config = Argument::Expr(object(self.ast, props));
+                let args = self.ast.add_sub_range([config]);
+                node.set_arguments(self.ast, args);
+            }
+            1 => {
+                let Some(config) = self.object_argument(node) else { return };
+
+                if has_key(self.ast, config, "forceScope") {
+                    return;
+                }
+
+                let force_scope = self.force_scope_true();
+                let props: Vec<_> = [force_scope]
+                    .into_iter()
+                    .chain(
+                        config
+                            .properties(self.ast)
+                            .iter()
+                            .map(|id| self.ast.get_node_in_sub_range(id)),
+                    )
+                    .collect();
+                let props = self.ast.add_sub_range(props);
+                config.set_properties(self.ast, props);
+            }
+            _ => {}
+        }
+    }
+
+    /// The first argument, if it is an object literal.
+    fn object_argument(&self, node: CallExpression) -> Option<ObjectExpression> {
+        as_object(self.ast, argument(self.ast, node, 0)?)
+    }
+
+    // --- SIDs ---
 
     fn transform_method(&mut self, node: CallExpression) {
         let Some(method) = self.matcher.try_match(self.ast, node.callee(self.ast)) else {
@@ -423,11 +572,20 @@ impl<'ast> VisitMut<'ast> for UnitIdentifier<'_, 'ast> {
         self.stacked(name, |this| node.visit_mut_children_with(this))
     }
 
-    // Only the initializer is visited, and only with the binding's name.
+    // `swc_core`'s unit identifier visits only the initializer, with the
+    // binding's name. Its force-scope visitors visit the binding too.
     fn visit_mut_variable_declarator(
         &mut self,
         node: VariableDeclarator,
     ) -> Option<VariableDeclarator> {
+        if self.config.force_scope.hooks() || self.config.force_scope.reflect() {
+            let units = mem::replace(&mut self.units, false);
+            if let Some(id) = node.id(self.ast).visit_mut_with(self) {
+                node.set_id(self.ast, id);
+            }
+            self.units = units;
+        }
+
         let init = node.init(self.ast)?;
         let name = match self.ast.binding_pattern_data(node.id(self.ast)) {
             BindingPatternData::BindingIdentifier(id) => {
@@ -462,6 +620,10 @@ impl<'ast> VisitMut<'ast> for UnitIdentifier<'_, 'ast> {
             return node.visit_mut_children_with(self);
         }
 
+        // Before the children: `swc_core` forces scope in a pass before
+        // this one, and `useStoreMap(createStore(0), fn)` names the store.
+        self.force_scope(node);
+
         // The callee keeps the name: `const $a = createStore(0).on(...)`.
         if let Some(callee) = node.callee(self.ast).visit_mut_with(self) {
             node.set_callee(self.ast, callee);
@@ -471,6 +633,10 @@ impl<'ast> VisitMut<'ast> for UnitIdentifier<'_, 'ast> {
         let args = node.arguments(self.ast);
         if let Some(args) = self.stacked(None, |this| args.visit_mut_with(this)) {
             node.set_arguments(self.ast, args);
+        }
+
+        if !self.units {
+            return None;
         }
 
         self.transform_method(node);

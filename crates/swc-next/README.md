@@ -2,9 +2,10 @@
 
 The plugin as a [swc-next](https://github.com/swc-project/swc-next) Wasm
 plugin, built on `crates/core` like the `swc_core` front end in the
-repository root. It ports the import analysis and the SIDs: units and
-factories get the same configs as from the published plugin, and when built
-as Wasm, the same SIDs. Force-scope and HMR are not ported.
+repository root. It ports the import analysis, the SIDs and force-scope:
+units and factories get the same configs as from the published plugin, with
+the same SIDs when built as Wasm, and hooks and `reflect` the same
+`forceScope`. HMR is not ported.
 
 It is not published. It exists to measure the plugin on swc-next and to find
 what swc-next's plugin API lacks for it.
@@ -25,10 +26,10 @@ cargo run --release --example bench --features bench -- \
 ```
 
 `tests/fixtures.rs` runs the fixtures in `../../tests/fixtures`, but the ones
-for HMR and force-scope, and compares the result with their `output.js` once
-swc-next has parsed and printed both. All 41 match. In 4 of them, SWC's
-hygiene renamed a binding in `output.js`, such as `attach` to `attach1`, and
-the test gives it its name back: see "No hygiene" below.
+for HMR, and compares the result with their `output.js` once swc-next has
+parsed and printed both. All 54 match. In 5 of them, SWC's hygiene renamed a
+binding in `output.js`, such as `attach` to `attach1`, and the test gives it
+its name back: see "No hygiene" below.
 
 `examples/bench.rs` runs the plugin natively and as Wasm in swc-next's plugin
 runtime, checks that both give the same output but for SIDs, and prints the

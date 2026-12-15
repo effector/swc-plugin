@@ -6,8 +6,9 @@ use effector_plugin_core::UNIQUE_PREFIX;
 use swc_next_ecma_ast::{
     Argument, ArrowFunctionBody, Ast, AstUtf8, AstWtf8, BindingIdentifier,
     CallExpression, ChainExpression, DUMMY_SP, Expr, ExprData, FormalParameterKind,
-    ImportOrExportKind, NodeId, ObjectPropertyKind, Program, PropertyKind, Stmt,
-    StmtData, SubRange,
+    ImportOrExportKind, NodeId, ObjectExpression, ObjectProperty, ObjectPropertyKind,
+    ObjectPropertyKindData, Program, PropertyKeyData, PropertyKind, Stmt, StmtData,
+    SubRange,
 };
 
 /// Strings the plugin adds to the AST, added once per file.
@@ -209,6 +210,45 @@ pub(crate) fn argument(
         swc_next_ecma_ast::ArgumentData::Expr(expr) => Some(expr),
         swc_next_ecma_ast::ArgumentData::SpreadElement(_) => None,
     }
+}
+
+pub(crate) fn as_object(ast: &Ast<'_>, expr: Expr) -> Option<ObjectExpression> {
+    match ast.expr_data(expr) {
+        ExprData::ObjectExpression(object) => Some(object),
+        _ => None,
+    }
+}
+
+/// `TryKeyOf` for `Prop`: the key of `a: ...`, `"a": ...` and `a`.
+pub(crate) fn property_key<'ast>(
+    ast: &Ast<'ast>,
+    property: ObjectProperty,
+) -> Option<&'ast str> {
+    if property.kind(ast) != PropertyKind::Init
+        || property.method(ast)
+        || property.computed(ast)
+    {
+        return None;
+    }
+
+    match ast.property_key_data(property.key(ast)) {
+        PropertyKeyData::IdentifierName(key) => Some(ast.get_utf8(key.name(ast))),
+        PropertyKeyData::Expr(key) => match ast.expr_data(key) {
+            ExprData::StringLiteral(key) => ast.get_wtf8(key.value(ast)).as_str(),
+            _ => None,
+        },
+    }
+}
+
+pub(crate) fn has_key(ast: &Ast<'_>, object: ObjectExpression, key: &str) -> bool {
+    object.properties(ast).iter().any(|id| {
+        match ast.object_property_kind_data(ast.get_node_in_sub_range(id)) {
+            ObjectPropertyKindData::ObjectProperty(property) => {
+                property_key(ast, property) == Some(key)
+            }
+            ObjectPropertyKindData::SpreadElement(_) => false,
+        }
+    })
 }
 
 /// Marks the calls of an optional chain that come after its first `?.`.

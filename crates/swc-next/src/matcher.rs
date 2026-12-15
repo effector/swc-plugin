@@ -19,6 +19,19 @@ impl<'ast> Matcher<'_, 'ast> {
         (!self.scopes.shadows(ast, name)).then_some(method)
     }
 
+    /// The method of `callee` if it is an imported name.
+    pub fn callee_alias(
+        &mut self,
+        ast: &Ast<'ast>,
+        callee: Expr,
+    ) -> Option<EffectorMethod> {
+        let ExprData::IdentifierReference(id) = ast.expr_data(callee) else {
+            return None;
+        };
+
+        self.alias(ast, ast.get_utf8(id.name(ast)))
+    }
+
     /// Whether `name` refers to an imported factory.
     pub fn is_factory(&mut self, ast: &Ast<'ast>, name: &str) -> bool {
         self.imports.factories.contains(name) && !self.scopes.shadows(ast, name)
