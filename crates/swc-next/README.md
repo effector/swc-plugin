@@ -37,17 +37,17 @@ median time of the plugin's step for each file.
 ## Performance
 
 The plugin's own time, on an Apple M4 Max: median of 30 runs, with the
-default config. For swc-next, the time of `transform`, natively and as Wasm.
-For `swc_core`, the published plugin in `@swc/core` 1.16.2: the time
-`transformSync` takes with it minus the time without it. This includes
-copying the AST to the plugin and back.
+default config, so without HMR and force-scope. For swc-next, the time of
+`transform`, natively and as Wasm. For `swc_core`, the published plugin in
+`@swc/core` 1.16.2: the time `transformSync` takes with it minus the time
+without it. This includes copying the AST to the plugin and back.
 
 | File                             | Units | swc-next native | swc-next Wasm | `@swc/core` Wasm |
 | -------------------------------- | ----: | --------------: | ------------: | ---------------: |
-| 10,000 units (2,000 × 5 methods) | 10000 |          3.3 ms |        5.6 ms |          82.1 ms |
-| three.js 0.138.3                 |     0 |          0.7 ms |        1.3 ms |          58.4 ms |
-| typescript.js                    |     0 |          4.2 ms |        7.6 ms |         315.1 ms |
-| All 18 files[^files]             |       |         11.9 ms |       21.5 ms |         688.6 ms |
+| 10,000 units (2,000 × 5 methods) | 10000 |          3.2 ms |        5.5 ms |          72.7 ms |
+| three.js 0.138.3                 |     0 |          0.6 ms |        1.2 ms |          51.6 ms |
+| typescript.js                    |     0 |          4.0 ms |        7.5 ms |         336.0 ms |
+| All 18 files[^files]             |       |         11.5 ms |       21.3 ms |         667.7 ms |
 
 [^files]:
     The 10,000-unit file, and `tasks/benchmark/files` and
@@ -55,11 +55,13 @@ copying the AST to the plugin and back.
     which `@swc/core` does not parse.
 
 In swc-next, the Wasm plugin takes 1.7–2× the native time and about 1/30 of
-the time the plugin adds in `@swc/core`. Compiling the 111 KB plugin takes
-350 ms once; swc-next can cache the compiled module.
+the time the plugin adds in `@swc/core`. Compiling the 166 KB plugin takes
+about 380 ms once; swc-next can cache the compiled module.
 
-These times are from before the plugin resolved scopes itself (see below),
-which `@swc/core` does before plugins run.
+The plugin resolves scopes itself (see below), which `@swc/core` does before
+plugins run. With that and the rest of the port, it takes 7–8% longer than
+the first prototype, which matched names only. Run in turns with it, it
+went from 10.7 to 11.5 ms natively and from 19.8 to 21.3 ms as Wasm.
 
 ## Differences from the published plugin
 
