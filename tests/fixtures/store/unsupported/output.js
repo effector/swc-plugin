@@ -16,10 +16,17 @@ const $spreadFirstArgs = createStore(...[
     sid: "j8sm1d1"
 });
 // --- second arg (skip) ---
-const $spreadSecondArg = createStore(0, {
-    sid: "7ktivjjz"
-});
+const $spreadSecondArg = createStore(0, ...[
+    {
+        name: "name"
+    }
+]);
 // --- second two args (skip) ---
-const $spreadSecondArgs = createStore(0, {
-    sid: "63n5jhl3"
-});
+const $spreadSecondArgs = createStore(0, ...[
+    {
+        name: "name"
+    },
+    {
+        other: true
+    }
+]);
