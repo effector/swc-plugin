@@ -1,0 +1,4 @@
+# swc-next composes a plugin into its provider's memory as a shared Wasm
+# module, so the guest and the std it builds must be position-independent.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "relocation-model=pic"]

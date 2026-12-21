@@ -304,11 +304,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fd8e701084c37e7ef62d3f9e453b618130cbc0ef3573847785952a3ac3f746bf"
 
 [[package]]
-name = "effector-swc-plugin"
-version = "2.0.0"
+name = "effector-plugin-core"
+version = "0.0.0"
 dependencies = [
  "ahash",
  "radix_fmt",
+ "serde",
+ "serde_json",
+ "unicode-width 0.2.2",
+]
+
+[[package]]
+name = "effector-swc-plugin"
+version = "2.0.0"
+dependencies = [
+ "effector-plugin-core",
  "serde",
  "serde_json",
  "swc_core",

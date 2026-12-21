@@ -1,3 +1,4 @@
+use effector_plugin_core::EffectorMethod;
 use swc_core::{
     common::util::take::Take,
     ecma::{
@@ -9,7 +10,6 @@ use swc_core::{
 };
 
 use crate::{
-    constants::EffectorMethod,
     utils::{TryKeyOf, UObject},
     visitors::{MutableState, VisitorMeta},
 };

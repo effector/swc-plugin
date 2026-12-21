@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use effector_swc_plugin::{Config, VisitorMeta, effector};
+use effector_swc_plugin::{Config, VisitorMeta, check_config, effector};
 use serde::Deserialize;
 use swc_core::{
     common::Mark,
@@ -55,7 +55,7 @@ fn fixture(plugin_config: PathBuf) {
     test_fixture(
         syntax,
         &|tester: &mut Tester| {
-            config.check();
+            check_config(&config);
 
             let meta = VisitorMeta {
                 config: config.clone().into(),

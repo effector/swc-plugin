@@ -1,8 +1,9 @@
 use std::{cell::RefCell, rc::Rc};
 
+use effector_plugin_core::Config;
 use swc_core::common::{SourceMapper, sync::Lrc};
 
-use crate::{config::Config, state::State};
+use crate::state::State;
 
 pub struct VisitorMeta {
     pub state: MutableState,

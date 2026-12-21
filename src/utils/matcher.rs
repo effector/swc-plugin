@@ -1,12 +1,10 @@
 use std::rc::Rc;
 
+use effector_plugin_core::{Config, EffectorMethod, to_domain_method, to_method};
 use swc_core::ecma::ast::*;
 
 use crate::{
-    Config,
-    constants::EffectorMethod,
     state::EffectorImport,
-    utils::method::{to_domain_method, to_method},
     visitors::{MutableState, VisitorMeta},
 };
 

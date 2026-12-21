@@ -1,3 +1,4 @@
+use effector_plugin_core::{CallIdentity, Config, Location};
 use swc_core::{
     common::Loc,
     ecma::{
@@ -6,65 +7,36 @@ use swc_core::{
     },
 };
 
-use crate::{Config, sid::StableIdentifer, utils::UObject};
+use crate::utils::UObject;
 
-const INLINE_UNIT: &str = "inlineUnit";
-
-pub(super) struct CallIdentity {
-    pub name:   Option<String>,
-    pub file:   String,
-    pub line:   usize,
-    pub column: usize,
+pub(super) fn identity(name: &Option<Atom>, loc: Loc) -> CallIdentity {
+    CallIdentity {
+        name:   name.as_ref().map(|value| value.to_string()),
+        file:   loc.file.name.to_string(),
+        line:   loc.line,
+        column: loc.col_display,
+    }
 }
 
-impl CallIdentity {
-    fn to_name(atom: &Option<Atom>) -> Option<String> {
-        atom.as_ref().map(|value| value.to_string())
+/// Builds the unit config object that core decides on for `identity`.
+pub(super) fn generate(identity: &CallIdentity, config: &Config) -> ObjectLit {
+    let unit = identity.unit_config(config);
+
+    let mut props: Vec<(&str, Expr)> = vec![("sid", unit.sid.into())];
+
+    if let Some(name) = unit.name {
+        props.push(("name", name.to_owned().into()));
     }
 
-    fn loc(&self) -> ObjectLit {
-        UObject::with(vec![
-            ("file", self.file.to_owned().into()),
-            ("line", self.line.into()),
-            ("column", self.column.into()),
-        ])
+    if let Some(Location { file, line, column }) = unit.loc {
+        let loc = UObject::with(vec![
+            ("file", file.to_owned().into()),
+            ("line", line.into()),
+            ("column", column.into()),
+        ]);
+
+        props.push(("loc", loc.into()));
     }
 
-    fn id(&self, debug: bool) -> String {
-        StableIdentifer {
-            name: self.name.as_deref().unwrap_or(INLINE_UNIT),
-
-            file: &self.file,
-            line: self.line,
-            column: self.column,
-
-            debug,
-        }
-        .to_sid()
-    }
-
-    pub fn new(atom: &Option<Atom>, loc: Loc) -> CallIdentity {
-        Self {
-            name:   Self::to_name(atom),
-            file:   loc.file.name.to_string(),
-            line:   loc.line,
-            column: loc.col_display,
-        }
-    }
-
-    pub fn generate(&self, config: &Config) -> ObjectLit {
-        let mut props: Vec<(&str, Expr)> = Vec::new();
-
-        props.push(("sid", self.id(config.debug_sids).into()));
-
-        if self.name.is_some() && config.add_names {
-            props.push(("name", self.name.clone().unwrap().into()));
-        }
-
-        if config.add_loc {
-            props.push(("loc", self.loc().into()))
-        }
-
-        UObject::with(props)
-    }
+    UObject::with(props)
 }
