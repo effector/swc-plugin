@@ -1,5 +1,6 @@
 use serde::Deserialize;
-use swc_core::plugin::errors::HANDLER;
+
+use crate::Diagnostic;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -30,15 +31,13 @@ pub struct Config {
 }
 
 impl Config {
-    pub fn check(&self) {
+    /// Rejects options the plugin cannot honor.
+    pub fn check(&self) -> Result<(), Diagnostic> {
         if *self.hmr.mode() == HotReplacementMode::Detect {
-            HANDLER.with(|handler| {
-                handler
-                    .struct_err("effector: hmr detection is not supported by swc plugin")
-                    .note("consider specifying the mode explicitly")
-                    .emit()
-            })
+            return Err(Diagnostic::HMR_DETECTION);
         }
+
+        Ok(())
     }
 }
 

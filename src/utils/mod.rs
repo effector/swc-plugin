@@ -1,12 +1,17 @@
 pub(crate) use self::{
-    import::Imported, keyof::*, matcher::EffectorMatcher, method::to_method,
-    path::Resolve, sourcemap::SourceMapperExt, unique::UniqueId, uobject::UObject,
+    diagnostic::{emit, emit_at},
+    import::Imported,
+    keyof::*,
+    matcher::EffectorMatcher,
+    sourcemap::SourceMapperExt,
+    unique::UniqueId,
+    uobject::UObject,
 };
 
+mod diagnostic;
 mod import;
 mod keyof;
 mod matcher;
-mod method;
 pub(crate) mod path;
 mod sourcemap;
 mod unique;

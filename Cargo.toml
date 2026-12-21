@@ -8,6 +8,10 @@ description = "SWC Plugin for Effector"
 edition = "2024"
 publish = false
 
+[workspace]
+members = [".", "crates/core"]
+default-members = [".", "crates/core"]
+
 [profile.release]
 lto = true
 debug = "none"
@@ -16,9 +20,7 @@ opt-level = "s"
 codegen-units = 1
 
 [dependencies]
-ahash = { version = "0.8.12", features = ["std"], default-features = false }
-radix_fmt = "1.0.0"
-serde = "1.0.228"
+effector-plugin-core = { path = "crates/core" }
 serde_json = "1.0.151"
 swc_core = { version = "80.0.0", features = [
   "ecma_plugin_transform",
@@ -28,6 +30,7 @@ swc_core = { version = "80.0.0", features = [
 ] }
 
 [dev-dependencies]
+serde = "1.0.228"
 testing = "27.0.0"
 
 [lib]

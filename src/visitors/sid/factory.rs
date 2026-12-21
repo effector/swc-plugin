@@ -1,14 +1,12 @@
+use effector_plugin_core::Config;
 use swc_core::{
     common::{DUMMY_SP, SourceMapper},
     ecma::{ast::*, atoms::Atom, utils::ExprFactory},
     quote,
 };
 
-use super::call_identity::CallIdentity;
-use crate::{
-    Config,
-    utils::{SourceMapperExt, UObject},
-};
+use super::call_identity::{generate, identity};
+use crate::utils::{SourceMapperExt, UObject};
 
 pub(super) const WITH_FACTORY: &str = "factory";
 
@@ -38,7 +36,7 @@ impl FactoryTransformer<'_> {
     pub fn transform(&self, node: &mut CallExpr) {
         let Some(loc) = self.mapper.try_lookup_pos(node.span.lo) else { return };
 
-        let mut config = CallIdentity::new(self.name, loc).generate(self.config);
+        let mut config = generate(&identity(self.name, loc), self.config);
 
         if self.config.add_names {
             config

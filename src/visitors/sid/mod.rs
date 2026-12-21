@@ -1,5 +1,6 @@
 use std::mem;
 
+use effector_plugin_core::EffectorMethod;
 use swc_core::{
     common::{SourceMapper, sync::Lrc},
     ecma::{
@@ -15,7 +16,6 @@ use self::{
     method::MethodTransformer,
 };
 use crate::{
-    constants::EffectorMethod,
     utils::{EffectorMatcher, TryKeyOf, UniqueId},
     visitors::VisitorMeta,
 };

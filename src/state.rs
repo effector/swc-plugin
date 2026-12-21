@@ -1,8 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
+use effector_plugin_core::EffectorMethod;
 use swc_core::ecma::ast::{Id, Ident};
-
-use crate::constants::EffectorMethod;
 
 #[derive(Clone, Debug, Default)]
 pub struct EffectorImport {
