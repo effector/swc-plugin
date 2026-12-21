@@ -63,3 +63,17 @@ const $spreadAndMember = createStore(0, {
         skipVoid: true
     }
 });
+// --- spread args after config ---
+const $spreadAfterConfig = createStore(0, {
+    sid: "2qh1exd2",
+    loc: {
+        file: "input.js",
+        line: 19,
+        column: 27
+    },
+    and: cfg
+}, ...[
+    {
+        skipVoid: true
+    }
+]);

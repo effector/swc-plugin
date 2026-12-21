@@ -1,4 +1,5 @@
 {
   "addNames": false,
-  "addLoc": false
+  "addLoc": false,
+  "__can_fail": true
 }

@@ -23,10 +23,12 @@ impl UObject {
         }
     }
 
-    pub fn insert_and(base: &mut ObjectLit, and: Box<Expr>) {
+    pub fn insert_and(mut base: ObjectLit, and: Box<Expr>) -> ObjectLit {
         let prop = KeyValueProp { key: UObject::prop_key("and"), value: and };
 
         base.props.push(Prop::KeyValue(prop).into());
+
+        base
     }
 
     pub fn and_or(and: Expr, or: Expr) -> Expr {

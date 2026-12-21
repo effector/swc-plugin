@@ -1,0 +1,40 @@
+  x effector: cannot derive a Stable ID as a spread argument hides the config
+   ,-[input.js:4:1]
+ 3 | // --- arg (error) ---
+ 4 | const $spreadFirstArg = createStore(...[0]);
+   :                                     ^^^
+ 5 | // --- two args (error) ---
+   `----
+
+Advice: 
+  > list the arguments explicitly instead of spreading them
+  x effector: cannot derive a Stable ID as a spread argument hides the config
+   ,-[input.js:6:1]
+ 5 | // --- two args (error) ---
+ 6 | const $spreadFirstArgs = createStore(...[0, { name: "name" }]);
+   :                                      ^^^
+ 7 | // --- second arg (error) ---
+   `----
+
+Advice: 
+  > list the arguments explicitly instead of spreading them
+  x effector: cannot derive a Stable ID as a spread argument hides the config
+   ,-[input.js:8:1]
+ 7 | // --- second arg (error) ---
+ 8 | const $spreadSecondArg = createStore(0, ...[{ name: "name" }]);
+   :                                         ^^^
+ 9 | // --- second two args (error) ---
+   `----
+
+Advice: 
+  > list the arguments explicitly instead of spreading them
+  x effector: cannot derive a Stable ID as a spread argument hides the config
+    ,-[input.js:12:1]
+ 11 |   0,
+ 12 |   ...[{ name: "name" }, { other: true }]
+    :   ^^^
+ 13 | );
+    `----
+
+Advice: 
+  > list the arguments explicitly instead of spreading them

@@ -30,16 +30,3 @@ const merged = merge([
         column: 15
     }
 });
-// --- merge: spread (invalid) ---
-const mergedSpread = merge(...[
-    event,
-    $store.updates
-], {
-    sid: "9hgg8vcf",
-    name: "mergedSpread",
-    loc: {
-        file: "input.js",
-        line: 7,
-        column: 21
-    }
-});

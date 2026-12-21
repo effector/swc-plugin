@@ -59,12 +59,12 @@ const f = ()=>attach({
             mapParams: (_)=>_
         },
         or: {
-            sid: "8ct9hww",
+            sid: "44wwiyul",
             name: "f",
             loc: {
                 file: "input.js",
-                line: 23,
-                column: 2
+                line: 22,
+                column: 16
             }
         }
     });
@@ -79,4 +79,17 @@ const f = ()=>attach({
     if (true) {
         const incorrect = attach(config);
     }
+}{
+    // spread after config
+    attach({
+        and: config,
+        or: {
+            sid: "sud1hxp",
+            loc: {
+                file: "input.js",
+                line: 46,
+                column: 2
+            }
+        }
+    });
 }

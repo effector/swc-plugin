@@ -15,3 +15,5 @@ const $external = createStore(0, cfg);
 const $spread = createStore(0, { ...cfg });
 // --- spread + member ---
 const $spreadAndMember = createStore(0, { ...cfg, skipVoid: true });
+// --- spread args after config ---
+const $spreadAfterConfig = createStore(0, cfg, ...[{ skipVoid: true }]);

@@ -19,11 +19,7 @@ const config = {
 
 const configured = attach(config);
 
-const f = () =>
-  attach({
-    effect,
-    mapParams: (_) => _,
-  });
+const f = () => attach({ effect, mapParams: (_) => _ });
 
 {
   const incorrect = attach(config);
@@ -43,4 +39,9 @@ const f = () =>
   if (true) {
     const incorrect = attach(config);
   }
+}
+
+{
+  // spread after config
+  attach(config, ...[{ name: "test" }]);
 }

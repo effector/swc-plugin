@@ -1,0 +1,9 @@
+  x effector: cannot derive a Stable ID as a spread argument hides the config
+   ,-[input.js:4:1]
+ 3 | // --- error: spread config ---
+ 4 | const $restoredSpread = restore(fx, 0, ...[{ name: "old" }]);
+   :                                        ^^^
+   `----
+
+Advice: 
+  > list the arguments explicitly instead of spreading them

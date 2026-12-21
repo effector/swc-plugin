@@ -50,5 +50,18 @@ const $restoredConfig = restore(fx, 0, {
         name: "old"
     }
 });
+// --- valid: extra args ---
+const $restoredMultiArg = restore(fx, 0, {
+    sid: "5a8aswnv",
+    name: "$restoredMultiArg",
+    loc: {
+        file: "input.js",
+        line: 11,
+        column: 26
+    },
+    and: {
+        name: "old"
+    }
+}, event);
 // --- invalid: single ---
 const $restoredOneArg = restore(fx);
