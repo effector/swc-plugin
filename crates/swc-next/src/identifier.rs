@@ -39,8 +39,8 @@ struct Name<'a> {
 /// Gives effector's units and factories configs with SIDs, as
 /// `unit_identifier` does for `swc_core`, and forces scope in hooks and
 /// `reflect`, as the `force_scope` visitors do before it.
-pub(crate) struct UnitIdentifier<'a, 'ast> {
-    ast:     &'a mut Ast<'ast>,
+pub(crate) struct UnitIdentifier<'v, 'a, 'ast> {
+    ast:     &'v mut Ast<'ast>,
     config:  &'a Config,
     file:    &'a str,
     matcher: Matcher<'a, 'ast>,
@@ -60,9 +60,16 @@ pub(crate) struct UnitIdentifier<'a, 'ast> {
     with_factory: Option<AstUtf8>,
 }
 
-impl<'a, 'ast> UnitIdentifier<'a, 'ast> {
+/// What the unit identifier leaves for the HMR visitor.
+pub(crate) struct Identified<'a, 'ast> {
+    pub matcher: Matcher<'a, 'ast>,
+    pub strings: Strings,
+    pub optional_calls: HashSet<NodeId>,
+}
+
+impl<'v, 'a, 'ast> UnitIdentifier<'v, 'a, 'ast> {
     pub fn new(
-        ast: &'a mut Ast<'ast>,
+        ast: &'v mut Ast<'ast>,
         config: &'a Config,
         file: &'a str,
         imports: &'a Imports<'ast>,
@@ -71,7 +78,12 @@ impl<'a, 'ast> UnitIdentifier<'a, 'ast> {
             ast,
             config,
             file,
-            matcher: Matcher { imports, config, scopes: Scopes::new(imports.names()) },
+            matcher: Matcher {
+                imports,
+                config,
+                scopes: Scopes::new(imports.names()),
+                with_factory: None,
+            },
             strings: Strings::default(),
             optional_calls: HashSet::new(),
             current: None,
@@ -83,14 +95,23 @@ impl<'a, 'ast> UnitIdentifier<'a, 'ast> {
     }
 
     /// Adds `import { withFactory as _effector$factory } from "effector"`
-    /// if a factory call needs it, which `swc_core` does in modules only.
-    pub fn insert_factory_import(&mut self, program: Program) {
+    /// if a factory call needs it, and tracks it as a factory for HMR. Like
+    /// `swc_core`, in modules only.
+    pub fn finish(mut self, program: Program) -> Identified<'a, 'ast> {
         if let Some(local) = self.with_factory
             && self.ast.is_module()
         {
             let specifiers = [("withFactory", local)];
             let import = import_from_effector(self.ast, &mut self.strings, &specifiers);
             insert_before_imports(self.ast, program, &[import]);
+
+            self.matcher.with_factory = Some(self.ast.get_utf8(local));
+        }
+
+        Identified {
+            matcher: self.matcher,
+            strings: self.strings,
+            optional_calls: self.optional_calls,
         }
     }
 
@@ -493,7 +514,7 @@ impl<'a, 'ast> UnitIdentifier<'a, 'ast> {
     }
 }
 
-impl<'ast> VisitMut<'ast> for UnitIdentifier<'_, 'ast> {
+impl<'ast> VisitMut<'ast> for UnitIdentifier<'_, '_, 'ast> {
     const VISIT_TS_TYPES: bool = false;
 
     scoped_visits!(

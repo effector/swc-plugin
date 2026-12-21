@@ -1,6 +1,5 @@
-//! A prototype of the plugin for swc-next's Wasm plugin API: it finds
-//! effector's imports, gives units SIDs and forces scope, as `analyzer`,
-//! `unit_identifier` and `force_scope` do for `swc_core`. HMR is not ported.
+//! A prototype of the plugin for swc-next's Wasm plugin API: the same
+//! transforms as for `swc_core`, on swc-next's AST.
 //!
 //! swc-next gives a plugin neither a config nor the file's name, so the Wasm
 //! entry uses fixed ones. See README.md for this and the other differences.
@@ -9,10 +8,11 @@ use effector_plugin_core::{Config, ForceScope, HotReplacement};
 use swc_next_allocator::Allocator;
 use swc_next_ecma_ast::{Ast, AstCtx, VisitMutWith};
 
-use crate::{analyzer::analyze, identifier::UnitIdentifier};
+use crate::{analyzer::analyze, hmr::HotModuleReplacer, identifier::UnitIdentifier};
 
 mod analyzer;
 mod build;
+mod hmr;
 mod identifier;
 mod matcher;
 mod scope;
@@ -33,7 +33,13 @@ pub fn effector(ast: &mut Ast<'_>, config: &Config, file: &File) {
 
     let mut identifier = UnitIdentifier::new(ast, config, file.name, &imports);
     program.visit_mut_with(&mut identifier);
-    identifier.insert_factory_import(program);
+    let identified = identifier.finish(program);
+
+    if config.hmr.enabled() {
+        let mut replacer = HotModuleReplacer::new(ast, config.hmr.mode(), identified);
+        program.visit_mut_with(&mut replacer);
+        replacer.finish(program);
+    }
 }
 
 #[cfg(target_arch = "wasm32")]

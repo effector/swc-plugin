@@ -2,10 +2,9 @@
 
 The plugin as a [swc-next](https://github.com/swc-project/swc-next) Wasm
 plugin, built on `crates/core` like the `swc_core` front end in the
-repository root. It ports the import analysis, the SIDs and force-scope:
-units and factories get the same configs as from the published plugin, with
-the same SIDs when built as Wasm, and hooks and `reflect` the same
-`forceScope`. HMR is not ported.
+repository root. It ports the whole plugin: units and factories get the same
+configs as from the published plugin, with the same SIDs when built as Wasm,
+and force-scope and HMR change the same calls.
 
 It is not published. It exists to measure the plugin on swc-next and to find
 what swc-next's plugin API lacks for it.
@@ -25,11 +24,11 @@ cargo run --release --example bench --features bench -- \
     target/wasm32-unknown-unknown/release/effector_swc_next_plugin.wasm FILE...
 ```
 
-`tests/fixtures.rs` runs the fixtures in `../../tests/fixtures`, but the ones
-for HMR, and compares the result with their `output.js` once swc-next has
-parsed and printed both. All 54 match. In 5 of them, SWC's hygiene renamed a
-binding in `output.js`, such as `attach` to `attach1`, and the test gives it
-its name back: see "No hygiene" below.
+`tests/fixtures.rs` runs the fixtures in `../../tests/fixtures`, and compares
+the result with their `output.js` once swc-next has parsed and printed both.
+All 64 match. It skips the one whose config the plugin rejects. In 5 of
+them, SWC's hygiene renamed a binding in `output.js`, such as `attach` to
+`attach1`, and the test gives it its name back: see "No hygiene" below.
 
 `examples/bench.rs` runs the plugin natively and as Wasm in swc-next's plugin
 runtime, checks that both give the same output but for SIDs, and prints the
@@ -77,11 +76,12 @@ which `@swc/core` does before plugins run.
   expressions shadow imports. Only modules have imports, so sloppy-mode
   rules do not apply.
 - **No hygiene.** SWC hosts run hygiene after plugins. The plugin's
-  `_effector$factory` is a private identifier there, and if the file has the
-  name, hygiene renames the file's binding to `_effector$factory1`. Here the
-  plugin's name gets the suffix instead, if the source has the name anywhere.
-  Hygiene also renames bindings that shadow others, such as a block's
-  `function attach() {}`, which changes nothing that runs.
+  `_effector$factory` and HMR's names are private identifiers there, and if
+  the file has the name, hygiene renames the file's binding to
+  `_effector$factory1`. Here the plugin's name gets the suffix instead, if
+  the source has the name anywhere. Hygiene also renames bindings that
+  shadow others, such as a block's `function attach() {}`, which changes
+  nothing that runs.
 - **No diagnostics.** The published plugin reports a call without a
   position as an error, and so is a call whose config a spread argument
   hides, such as `createStore(0, ...rest)`. A swc-next plugin has no way to

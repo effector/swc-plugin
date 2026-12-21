@@ -1,6 +1,5 @@
 //! Runs the `swc_core` plugin's fixtures through this crate and compares the
-//! results with their `output.js`, printing both with swc-next. Fixtures for
-//! HMR, which this crate does not port, are skipped.
+//! results with their `output.js`, printing both with swc-next.
 
 use std::{
     fs,
@@ -168,7 +167,7 @@ fn fixtures() {
         let config: Config = serde_json::from_str(&raw).unwrap();
         let test: TestConfig = serde_json::from_str(&raw).unwrap();
 
-        if config.check().is_err() || config.hmr.enabled() {
+        if config.check().is_err() {
             continue;
         }
 

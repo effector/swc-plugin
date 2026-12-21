@@ -7,13 +7,20 @@ use crate::{analyzer::Imports, scope::Scopes};
 /// does for `swc_core`, with names resolved by `Scopes`.
 pub(crate) struct Matcher<'a, 'ast> {
     pub imports: &'a Imports<'ast>,
-    pub config:  &'a Config,
-    pub scopes:  Scopes<'ast>,
+    pub config: &'a Config,
+    pub scopes: Scopes<'ast>,
+    /// The local name of `withFactory` once the unit identifier imported it,
+    /// which HMR tracks as a factory.
+    pub with_factory: Option<&'ast str>,
 }
 
 impl<'ast> Matcher<'_, 'ast> {
     /// The method that `name` was imported as, if it refers to the import.
     pub fn alias(&mut self, ast: &Ast<'ast>, name: &str) -> Option<EffectorMethod> {
+        if self.with_factory == Some(name) {
+            return Some(EffectorMethod::Factory);
+        }
+
         let method = self.imports.methods.get(name).copied()?;
 
         (!self.scopes.shadows(ast, name)).then_some(method)

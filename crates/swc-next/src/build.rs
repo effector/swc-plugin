@@ -8,7 +8,7 @@ use swc_next_ecma_ast::{
     CallExpression, ChainExpression, DUMMY_SP, Expr, ExprData, FormalParameterKind,
     ImportOrExportKind, NodeId, ObjectExpression, ObjectProperty, ObjectPropertyKind,
     ObjectPropertyKindData, Program, PropertyKeyData, PropertyKind, Stmt, StmtData,
-    SubRange,
+    SubRange, VariableKind,
 };
 
 /// Strings the plugin adds to the AST, added once per file.
@@ -82,6 +82,12 @@ pub(crate) fn ident(ast: &mut Ast<'_>, name: AstUtf8) -> Expr {
     ast.expr_identifier_reference(DUMMY_SP, name)
 }
 
+pub(crate) fn member(ast: &mut Ast<'_>, object: Expr, property: AstUtf8) -> Expr {
+    let property = ast.property_key_identifier_name(DUMMY_SP, property);
+
+    ast.expr_member_expression(DUMMY_SP, object, property, false, false)
+}
+
 pub(crate) fn call(
     ast: &mut Ast<'_>,
     callee: Expr,
@@ -147,6 +153,17 @@ pub(crate) fn import_from_effector(
     )
 }
 
+/// `const name = init`.
+pub(crate) fn const_declaration(ast: &mut Ast<'_>, name: AstUtf8, init: Expr) -> Stmt {
+    let id = ast.binding_pattern_binding_identifier(DUMMY_SP, name);
+    let declarator = ast.variable_declarator(DUMMY_SP, id, None, Some(init), false);
+    let declarators = ast.add_sub_range([declarator]);
+    let declaration =
+        ast.decl_variable_declaration(DUMMY_SP, VariableKind::Const, declarators, false);
+
+    Stmt::Declaration(declaration)
+}
+
 /// Puts `statements` in the program's body before its first import or
 /// export, or first if it has none, as `swc_core` puts its imports before
 /// the first `ModuleDecl`.
@@ -184,6 +201,17 @@ pub(crate) fn insert_before_imports(
             .copied()
             .collect::<Vec<_>>(),
     );
+    program.set_body(ast, body);
+}
+
+pub(crate) fn push_statement(ast: &mut Ast<'_>, program: Program, statement: Stmt) {
+    let body: Vec<_> = program
+        .body(ast)
+        .iter()
+        .map(|id| ast.get_node_in_sub_range(id))
+        .chain([statement])
+        .collect();
+    let body = ast.add_sub_range(body);
     program.set_body(ast, body);
 }
 
