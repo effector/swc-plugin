@@ -16,7 +16,7 @@ Plugin Transform is run against a set of JS code samples (located at `tests/fixt
 
 #### Continuous Integration
 
-GitHub Actions runs `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` and `cargo build-plugin --release` on every pull request and push to `master`. Run them before pushing to catch failures early.
+GitHub Actions runs the checks in `.github/workflows/ci.yml` on every pull request and push to `master`. Run them before pushing to catch failures early.
 
 #### Integration
 
