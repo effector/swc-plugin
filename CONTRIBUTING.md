@@ -14,6 +14,10 @@ Changelog is managed with `@changesets/cli`. When making changes to the plugin c
 
 Plugin Transform is run against a set of JS code samples (located at `tests/fixtures`) directly. Run manually with `cargo test`.
 
+#### Continuous Integration
+
+GitHub Actions runs the checks in `.github/workflows/ci.yml` on every pull request and push to `master`. Run them before pushing to catch failures early.
+
 #### Integration
 
 Pre-built `wasm` file with the plugin is loaded into different _host runtimes_ (usually Next.js), and several Playwright-based end-to-end tests are run. These tests are managed manually and should be run after packing to ensure the plugin is compatible with supported host runtimes.
