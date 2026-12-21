@@ -1,0 +1,40 @@
+{
+  "name": "@effector/swc-next-plugin",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Effector plugin for SWC Next, a JavaScript port of @effector/swc-plugin",
+  "keywords": [
+    "swc-next",
+    "effector"
+  ],
+  "license": "ISC",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "files": [
+    "src",
+    "index.d.ts"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "peerDependencies": {
+    "@swc-next/core": ">=0.11.0"
+  },
+  "peerDependenciesMeta": {
+    "@swc-next/core": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@swc/core": "1.16.2",
+    "oracle-plugin": "npm:@effector/swc-plugin@2.0.0"
+  }
+}
