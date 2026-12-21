@@ -1,0 +1,9 @@
+  x effector: cannot derive a Stable ID as a spread argument hides the config
+   ,-[input.js:4:1]
+ 3 | // --- merge: spread (error) ---
+ 4 | const mergedSpread = merge(...[event, $store.updates]);
+   :                            ^^^
+   `----
+
+Advice: 
+  > list the arguments explicitly instead of spreading them

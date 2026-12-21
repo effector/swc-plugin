@@ -13,4 +13,4 @@ perform({ target: { emit: event }, action: (target) => target.emit() });
 const config = { target: { emit: event }, action: (target) => target.emit() };
 const emit = perform(config);
 // --- alias ---
-const reset = run({ target: { count: $count }, action: (target) => target.count(0) });
+const reset = run({ target: { n: $count }, action: (target) => target.n(0) });

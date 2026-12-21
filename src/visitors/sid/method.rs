@@ -1,11 +1,12 @@
-use std::ops::Deref;
-
 use swc_core::{
     common::{DUMMY_SP, SourceMapper},
     ecma::{ast::*, atoms::Atom},
 };
 
-use super::call_identity::CallIdentity;
+use super::{
+    call_identity::CallIdentity,
+    config::{CallExprExt, ConfigArg},
+};
 use crate::{
     Config,
     constants::EffectorMethod,
@@ -46,12 +47,14 @@ impl MethodTransformer<'_> {
         };
     }
 
-    fn prepare_config(&self, node: &CallExpr, at: usize) -> Option<ExprOrSpread> {
+    fn prepare_config(&self, node: &mut CallExpr, at: usize) -> Option<ExprOrSpread> {
         let loc = self.mapper.try_lookup_pos(node.span.lo)?;
-        let mut config = CallIdentity::new(self.name, loc).generate(self.config);
+        let config = CallIdentity::new(self.name, loc).generate(self.config);
 
-        if let Some(ExprOrSpread { expr, spread: None }) = node.args.get(at) {
-            UObject::insert_and(&mut config, expr.clone());
+        let config = match node.take_config_arg_at(at) {
+            ConfigArg::Present(user) => UObject::insert_and(config, user),
+            ConfigArg::Absent => config,
+            ConfigArg::Hidden => return None,
         };
 
         Some(Expr::Object(config).into())
@@ -80,21 +83,20 @@ impl MethodTransformer<'_> {
         let Some(config) = self.prepare_config(node, 2) else { return };
 
         match node.args.len() {
+            0..=1 => { /* invalid restore: skip */ }
             2 => node.args.push(config),
-            3 => node.args[2] = config,
-            _ => { /* invalid restore: skip */ }
+            _ => node.args[2] = config,
         };
     }
 
     fn transform_op_single(&self, node: &mut CallExpr) {
         let Some(loc) = self.mapper.try_lookup_pos(node.span.lo) else { return };
+        let ConfigArg::Present(user) = node.take_config_arg_at(0) else { return };
+
         let config = CallIdentity::new(self.name, loc).generate(self.config);
+        let config = UObject::and_or(*user, config.into());
 
-        if let Some(ExprOrSpread { expr, spread: None }) = node.args.first() {
-            let config = UObject::and_or(expr.deref().clone(), config.into());
-
-            node.args = vec![config.into()];
-        }
+        node.args = vec![config.into()];
     }
 
     fn transform_op_list(&self, node: &mut CallExpr) {

@@ -74,9 +74,9 @@ const emit = perform({
 const reset = run({
     and: {
         target: {
-            count: $count
+            n: $count
         },
-        action: (target)=>target.count(0)
+        action: (target)=>target.n(0)
     },
     or: {
         sid: "1hm47sv0",

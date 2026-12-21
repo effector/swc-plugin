@@ -21,6 +21,7 @@ use crate::{
 };
 
 mod call_identity;
+mod config;
 mod factory;
 mod method;
 
