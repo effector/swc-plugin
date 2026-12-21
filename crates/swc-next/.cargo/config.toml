@@ -1,3 +1,4 @@
-# swc-next's plugin provider keeps the first 1 MiB of linear memory for itself.
+# swc-next composes a plugin into its provider's memory as a shared Wasm
+# module, so the guest and the std it builds must be position-independent.
 [target.wasm32-unknown-unknown]
-rustflags = ["-C", "link-arg=--global-base=1114112"]
+rustflags = ["-C", "relocation-model=pic"]

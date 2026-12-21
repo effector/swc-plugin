@@ -15,11 +15,16 @@ It has its own lockfile, so it is a workspace of its own, but it uses the
 root's toolchain (in `rust-toolchain.toml`). SIDs are hashed with ahash, like
 in the root crate, and ahash's output depends on the compiler and the target:
 native builds, as in `cargo test`, give the SIDs in the fixtures, and Wasm
-builds give the published plugin's. In this directory:
+builds give the published plugin's. swc-next loads a Wasm plugin as a
+position-independent shared module, which needs a std built for that, from
+`rust-src`. In this directory:
 
 ```sh
 cargo test                     # runs the repository's fixtures, see below
-cargo build --release --lib --target wasm32-unknown-unknown
+cargo rustc -Zbuild-std=std,panic_abort --release --lib --crate-type cdylib \
+    --target wasm32-unknown-unknown -- \
+    -Clink-arg=--shared -Clink-arg=-Bsymbolic \
+    -Clink-arg=--export-if-defined=__wasm_call_ctors
 cargo run --release --example bench --features bench -- \
     target/wasm32-unknown-unknown/release/effector_swc_next_plugin.wasm FILE...
 ```
@@ -55,8 +60,11 @@ without it. This includes copying the AST to the plugin and back.
     which `@swc/core` does not parse.
 
 In swc-next, the Wasm plugin takes 1.7–2× the native time and about 1/30 of
-the time the plugin adds in `@swc/core`. Compiling the 165 KB plugin takes
-about 380 ms once; swc-next can cache the compiled module.
+the time the plugin adds in `@swc/core`. Compiling the 162 KB plugin takes
+about 320 ms once; swc-next can cache the compiled module.
+
+The times above are from swc-next 702b0397. Timed in turns with that build,
+a build at 0f8b1542 takes the same time: the totals differ by under 2%.
 
 The plugin resolves scopes itself (see below), which `@swc/core` does before
 plugins run. With that and the rest of the port, it takes 7–8% longer than

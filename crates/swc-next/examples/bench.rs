@@ -3,7 +3,10 @@
 //! ahash hashes otherwise on 64-bit targets than in Wasm.
 //!
 //! ```sh
-//! cargo build --release --lib --target wasm32-unknown-unknown
+//! cargo rustc -Zbuild-std=std,panic_abort --release --lib --crate-type cdylib \
+//!     --target wasm32-unknown-unknown -- \
+//!     -Clink-arg=--shared -Clink-arg=-Bsymbolic \
+//!     -Clink-arg=--export-if-defined=__wasm_call_ctors
 //! cargo run --release --example bench --features bench -- \
 //!     target/wasm32-unknown-unknown/release/effector_swc_next_plugin.wasm FILE...
 //! ```

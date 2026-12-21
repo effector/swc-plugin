@@ -1,6 +1,7 @@
 # The root's toolchain: SIDs hash with ahash, whose output depends on the
-# compiler, so the fixtures' SIDs hold only with the same one.
+# compiler, so the fixtures' SIDs hold only with the same one. The Wasm build
+# needs `rust-src`: see README.md.
 [toolchain]
 channel = "nightly-2026-09-17"
 profile = "default"
-targets = ["wasm32-unknown-unknown"]
+components = ["rust-src"]
