@@ -10,7 +10,7 @@ pub use self::{
     diagnostic::Diagnostic,
     identity::{CallIdentity, Location, UnitConfig},
     imports::{is_factory_import, is_tracked_library},
-    method::{to_domain_method, to_method},
+    method::{ConfigArg, SidRewrite, Slot, to_domain_method, to_method},
     path::relative_file,
 };
 

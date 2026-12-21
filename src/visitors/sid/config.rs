@@ -5,18 +5,18 @@ use swc_core::{
 };
 
 #[must_use = "config is taken out of the call and must be written back"]
-pub(super) enum ConfigArg {
+pub(super) enum UserConfig {
     Present(Box<Expr>),
     Absent,
     Hidden,
 }
 
 pub(super) trait CallExprExt {
-    fn take_config_arg_at(&mut self, at: usize) -> ConfigArg;
+    fn take_config_arg_at(&mut self, at: usize) -> UserConfig;
 }
 
 impl CallExprExt for CallExpr {
-    fn take_config_arg_at(&mut self, at: usize) -> ConfigArg {
+    fn take_config_arg_at(&mut self, at: usize) -> UserConfig {
         let spread = self.args.iter().take(at + 1).find_map(|arg| arg.spread);
 
         if let Some(spread) = spread {
@@ -31,12 +31,12 @@ impl CallExprExt for CallExpr {
                     .emit()
             });
 
-            return ConfigArg::Hidden;
+            return UserConfig::Hidden;
         }
 
         match self.args.get_mut(at) {
-            Some(arg) => ConfigArg::Present(arg.expr.take()),
-            None => ConfigArg::Absent,
+            Some(arg) => UserConfig::Present(arg.expr.take()),
+            None => UserConfig::Absent,
         }
     }
 }
