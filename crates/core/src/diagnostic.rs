@@ -11,6 +11,15 @@ impl Diagnostic {
         note:    "consider specifying the mode explicitly",
     };
 
+    /// Reported at the spread argument [`hiding_spread`] finds.
+    ///
+    /// [`hiding_spread`]: crate::hiding_spread
+    pub const SPREAD_HIDES_CONFIG: Self = Self {
+        message: "effector: cannot derive a Stable ID as a spread argument hides the \
+                  config",
+        note:    "list the arguments explicitly instead of spreading them",
+    };
+
     /// See <https://github.com/effector/swc-plugin/issues/39>.
     pub const MISSING_POSITION: Self = Self {
         message: "effector: cannot derive a Stable ID as this call has no source code \

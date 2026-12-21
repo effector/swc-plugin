@@ -1,6 +1,11 @@
 pub(crate) use self::{
-    diagnostic::emit, import::Imported, keyof::*, matcher::EffectorMatcher,
-    sourcemap::SourceMapperExt, unique::UniqueId, uobject::UObject,
+    diagnostic::{emit, emit_at},
+    import::Imported,
+    keyof::*,
+    matcher::EffectorMatcher,
+    sourcemap::SourceMapperExt,
+    unique::UniqueId,
+    uobject::UObject,
 };
 
 mod diagnostic;

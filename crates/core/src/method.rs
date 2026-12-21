@@ -47,6 +47,23 @@ pub fn to_domain_method(name: &str) -> Option<EffectorMethod> {
     }
 }
 
+/// Returns the first spread among the arguments up to `index`, where the
+/// config goes, given whether each argument is a spread. Such a spread may hold
+/// the user's config or move it, so the call is left unchanged and the front
+/// end reports [`Diagnostic::SPREAD_HIDES_CONFIG`] at it. A spread after the
+/// config is kept.
+///
+/// [`Diagnostic::SPREAD_HIDES_CONFIG`]: crate::Diagnostic::SPREAD_HIDES_CONFIG
+pub fn hiding_spread(
+    index: usize,
+    spreads: impl IntoIterator<Item = bool>,
+) -> Option<usize> {
+    spreads
+        .into_iter()
+        .take(index + 1)
+        .position(|spread| spread)
+}
+
 /// How a call of an Effector method receives its unit config.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SidRewrite {
@@ -190,6 +207,17 @@ mod tests {
                 assert_eq!(arg.slot(args), Some(Slot::Replace(arg.index)), "{method:?}");
             }
         }
+    }
+
+    #[test]
+    fn spreads_up_to_the_config_hide_it() {
+        assert_eq!(hiding_spread(1, [false, false]), None);
+        assert_eq!(hiding_spread(1, [false, false, true]), None);
+        assert_eq!(hiding_spread(1, [true]), Some(0));
+        assert_eq!(hiding_spread(1, [false, true, true]), Some(1));
+        assert_eq!(hiding_spread(0, [true, false]), Some(0));
+        assert_eq!(hiding_spread(0, [false, true]), None);
+        assert_eq!(hiding_spread(2, []), None);
     }
 
     #[test]
